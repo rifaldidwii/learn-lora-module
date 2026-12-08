@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Belajar LoRa 3D: RFM95 + ESP32</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#dde5ef; --bg2:#c9d5e3; --panel:rgba(255,255,255,.92); --panel-solid:#ffffff; --ink:#14213d; --muted:#4b5670; --line:#cfd8e4;
+  --accent:#c4620f; --accent-soft:#fbe6d2; --ok:#1d7a45; --ok-soft:#dcf1e4; --bad:#b3261e; --bad-soft:#f9dedc; --warn:#8a5a00; --warn-soft:#fbefcf;
+  --term:#101828; --term-ink:#d7e3f4; --term-dim:#8796ad; --focus:#2f6db5; --chip:#f1f4f8;
+  --grid:#b9c5d4; --shadow:.22;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1626; --bg2:#18223a; --panel:rgba(24,34,58,.94); --panel-solid:#18223a; --ink:#e8ecf4; --muted:#a9b3c7; --line:#2d3a57;
+    --accent:#f2a65a; --accent-soft:#3a2a1a; --ok:#6fd39a; --ok-soft:#173326; --bad:#ff8a80; --bad-soft:#3b1d1d; --warn:#f5c56b; --warn-soft:#3a2f14;
+    --term:#0a0f1c; --term-ink:#d7e3f4; --term-dim:#7d8ba3; --focus:#8bb4ff; --chip:#1f2a44;
+    --grid:#26324d; --shadow:.45;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1626; --bg2:#18223a; --panel:rgba(24,34,58,.94); --panel-solid:#18223a; --ink:#e8ecf4; --muted:#a9b3c7; --line:#2d3a57;
+  --accent:#f2a65a; --accent-soft:#3a2a1a; --ok:#6fd39a; --ok-soft:#173326; --bad:#ff8a80; --bad-soft:#3b1d1d; --warn:#f5c56b; --warn-soft:#3a2f14;
+  --term:#0a0f1c; --term-ink:#d7e3f4; --term-dim:#7d8ba3; --focus:#8bb4ff; --chip:#1f2a44;
+  --grid:#26324d; --shadow:.45;
+  color-scheme:dark;
+}
+:root{box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px); height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0; height:100%; background:radial-gradient(ellipse at 50% 35%, var(--bg) 0%, var(--bg2) 100%); color:var(--ink); font:15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden}
+h1,h2,h3{font-family:"Space Grotesk", Inter, sans-serif; margin:0; line-height:1.15}
+button,select,input{font:inherit; color:inherit}
+:focus-visible{outline:3px solid var(--focus); outline-offset:2px}
+/* tata letak: papan 3D memenuhi layar; kolom kanan (--rw) untuk penjelasan + Serial Monitor; daftar pelajaran di bawah (--sh) */
+:root{--rw:400px; --sh:126px; --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px)}
+#view{position:fixed; inset:0}
+#stage{position:absolute; inset:0}
+#stage canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab}
+#stage canvas.dragging{cursor:grabbing}
+#stage canvas.hovering{cursor:pointer}
+.panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 10px 30px rgba(20,33,61,.1)}
+#brand{position:fixed; left:24px; top:calc(18px + var(--st)); z-index:3; display:flex; gap:12px; align-items:center; pointer-events:none}
+#brand h1{font-size:28px; font-weight:700; letter-spacing:.5px; line-height:1}
+#brand h1 span{color:var(--accent)}
+#brand p{margin:7px 0 0; font-size:11px; font-weight:600; letter-spacing:4px; color:var(--muted)}
+#deco{position:fixed; left:360px; top:10px; z-index:1; color:var(--line); pointer-events:none}
+#side{position:fixed; right:24px; top:calc(16px + var(--st)); bottom:calc(16px + var(--sb)); width:var(--rw); display:flex; flex-direction:column; gap:12px; z-index:3}
+#status{display:flex; gap:12px; align-items:center; padding:12px 14px; flex:none}
+#status .ico{flex:none; width:40px; height:40px; border-radius:12px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center}
+#status .pg{flex:1; min-width:0}
+#status .pg span{display:flex; justify-content:space-between; font-size:.78rem; font-weight:700; letter-spacing:1.5px; color:var(--muted)}
+#status .pg span b{font-family:"Space Grotesk"; font-size:1rem; letter-spacing:0; color:var(--ink)}
+#status .bar{height:6px; border-radius:3px; background:var(--chip); margin-top:6px; overflow:hidden}
+#status .bar i{display:block; height:100%; background:var(--accent); border-radius:3px; transition:width .4s}
+.pill{flex:none; background:var(--chip); border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:.8rem; font-weight:600; cursor:pointer}
+#content{flex:1; min-height:0; overflow:auto; padding:20px}
+#content h2{font-size:1.45rem; margin-bottom:8px}
+#content p{margin:0 0 12px}
+#content .muted{color:var(--muted)}
+.tabs{display:flex; gap:4px; border-bottom:1px solid var(--line); margin:4px 0 12px}
+.tabs button{background:none; border:none; padding:8px 10px; cursor:pointer; color:var(--muted); font-weight:600; border-bottom:3px solid transparent; margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink); border-color:var(--accent)}
+table.t{width:100%; border-collapse:collapse; font-size:.9rem}
+table.t th,table.t td{text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top}
+table.t td.st{text-align:center; font-weight:700; width:28px}
+.y{color:var(--ok)} .n{color:var(--bad)}
+.mono,code{font-family:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; font-size:.9em}
+.code{background:var(--term); color:var(--term-ink); border-radius:10px; padding:12px; overflow:auto; white-space:pre; font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:.78rem; line-height:1.5; max-height:260px}
+.code .hl{color:#ffb86b}
+.code .cm{color:#7d8ba3}
+.row{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.bgrid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px}
+.bgrid.one{grid-template-columns:1fr}
+.bgrid .btn{width:100%; line-height:1.3; padding:9px 8px; font-size:.9rem}
+.bgrid .span2{grid-column:1 / -1}
+.bgrid .bh{font-size:.75rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:-2px}
+.btn{border:none; border-radius:10px; padding:9px 14px; cursor:pointer; font-weight:600; background:var(--ink); color:var(--panel-solid)}
+.btn.accent{background:var(--accent); color:#fff}
+.btn.ghost{background:var(--chip); color:var(--ink); border:1px solid var(--line)}
+.btn:disabled{opacity:.5; cursor:not-allowed}
+label.check{display:flex; gap:10px; align-items:flex-start; cursor:pointer; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--chip); margin:10px 0}
+label.check input{width:18px; height:18px; margin-top:2px; accent-color:var(--accent)}
+.msg{border-radius:10px; padding:10px 12px; border:1px solid; margin-top:8px; font-size:.9rem}
+.msg b{display:block}
+.msg.ok{background:var(--ok-soft); border-color:var(--ok)} .msg.bad{background:var(--bad-soft); border-color:var(--bad)} .msg.warn{background:var(--warn-soft); border-color:var(--warn)} .msg.info{background:var(--chip); border-color:var(--line)}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--chip)}
+.seg button{border:none; background:none; padding:7px 12px; cursor:pointer; font-weight:600; color:var(--muted); border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--panel-solid)}
+.ctrl{display:flex; flex-direction:column; gap:6px; margin:10px 0}
+.ctrl > span{font-weight:600; font-size:.9rem}
+input[type=range]{width:100%; accent-color:var(--accent)}
+.readouts{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px}
+.ro{border-left:4px solid var(--line); padding:2px 0 2px 10px}
+.ro .v{font-family:"Space Grotesk"; font-size:1.35rem; font-weight:700}
+.ro .l{color:var(--muted); font-size:.8rem; line-height:1.3}
+.ro.good{border-color:var(--ok)} .ro.mid{border-color:var(--warn)} .ro.low{border-color:var(--bad)}
+.nav{display:flex; justify-content:space-between; align-items:stretch; margin-top:16px; gap:8px}
+.nav .btn{white-space:nowrap}
+.nav .next{min-width:0; white-space:normal; display:flex; flex-direction:column; align-items:flex-start; text-align:left; line-height:1.25; padding:7px 14px}
+.nav .next small{font-weight:500; font-size:.72rem; opacity:.75}
+.steps{margin:0 0 12px; padding-left:20px; font-size:.92rem} .steps li{margin-bottom:4px}
+.gp{font-family:Inter, sans-serif; font-size:.72rem; color:var(--muted)}
+h3.sub{font-size:1rem; margin:16px 0 4px}
+.ways{display:flex; flex-direction:column; gap:8px; margin-bottom:4px}
+.way{border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--chip); font-size:.88rem}
+.way > b{display:block} .way > span{display:block; color:var(--muted); margin:2px 0 8px} .way:first-child > span{margin-bottom:0}
+.tw{overflow-x:auto; margin-top:10px} table.t.sm{font-size:.8rem} table.t.sm th, table.t.sm td{padding:4px; white-space:nowrap}
+.ctrl small{font-size:.8rem; line-height:1.4}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px}
+.chips button{border:1px solid var(--line); background:var(--chip); border-radius:999px; padding:5px 10px; font-size:.8rem; font-weight:600; color:var(--muted); cursor:pointer}
+.chips button:hover{color:var(--ink)}
+.chips button[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:var(--panel-solid)}
+/* Serial Monitor bertab */
+#dock{flex:none; height:230px; background:var(--term); color:var(--term-ink); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 10px 30px rgba(10,15,28,.2)}
+#dock .dbar{display:flex; align-items:center; gap:8px; padding:6px 8px 0 12px; background:rgba(255,255,255,.05)}
+#dock .dbar > b{font-size:.78rem; font-weight:600; color:var(--term-dim); margin-right:4px}
+#dock .dtabs{display:flex; gap:2px; flex:1; min-width:0; overflow-x:auto}
+#dock .dtabs button{display:flex; gap:6px; align-items:center; white-space:nowrap; background:none; border:none; border-radius:8px 8px 0 0; padding:7px 10px; font-size:.78rem; font-weight:600; color:var(--term-dim); cursor:pointer}
+#dock .dtabs button[aria-selected="true"]{background:var(--term); color:var(--term-ink)}
+#dock .dtabs i{width:8px; height:8px; border-radius:50%; background:#5b6474}
+#dock i.run{background:#4ade80} #dock i.fail{background:#ff6b6b}
+#dock .dst{padding:6px 12px 0; font-size:.74rem; color:var(--term-dim)}
+#dock pre{display:none; margin:0; padding:6px 12px 10px; flex:1; min-height:0; overflow:auto; font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:.76rem; line-height:1.5; white-space:pre-wrap}
+#dock pre.on{display:block}
+#dock pre .dim{color:var(--term-dim)} #dock pre .err{color:#ff8a80} #dock pre .okl{color:#7fe0a5}
+/* daftar pelajaran bergambar */
+#lessonbar{position:fixed; left:24px; right:calc(24px + var(--rw) + 16px); bottom:calc(16px + var(--sb)); height:var(--sh); z-index:3; display:flex; flex-direction:column; gap:6px}
+#lessonbar .head{display:flex; justify-content:space-between; align-items:baseline; gap:12px}
+#lessonbar h2{font-size:13px; letter-spacing:2.5px; color:var(--ink)}
+#hint{margin:0; min-width:0; color:var(--muted); font-size:.78rem; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#lessonList{list-style:none; margin:0; padding:2px 2px 8px; flex:1; min-height:0; display:flex; gap:10px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x proximity; scrollbar-width:thin}
+#lessonList li{flex:none; scroll-snap-align:start}
+#lessonList a{position:relative; display:flex; gap:10px; align-items:center; width:218px; height:82px; padding:8px 26px 8px 8px; background:var(--panel-solid); border:1px solid var(--line); border-radius:14px; text-decoration:none; color:var(--ink)}
+#lessonList a:hover{border-color:var(--muted)}
+#lessonList a[aria-current="page"]{border:2px solid var(--accent); padding:7px 25px 7px 7px; box-shadow:0 6px 18px rgba(196,98,15,.16)}
+#lessonList .art{flex:none; width:68px; height:64px; border-radius:10px; background:var(--chip); display:grid; place-items:center}
+#lessonList .tt{font-family:"Space Grotesk"; font-weight:600; font-size:.9rem; line-height:1.2}
+#lessonList .tt small{display:block; font-family:Inter; font-weight:500; font-size:.72rem; color:var(--muted); margin-bottom:2px}
+#lessonList .ck{position:absolute; top:7px; right:7px; width:18px; height:18px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; color:#fff; font-size:11px; font-weight:700}
+#lessonList a.done .ck{background:var(--ok); border-color:var(--ok)}
+/* kartu keterangan dengan garis penunjuk */
+#callouts{position:fixed; left:24px; top:calc(100px + var(--st)); right:calc(24px + var(--rw) + 16px); bottom:calc(32px + var(--sh) + var(--sb)); z-index:2; pointer-events:none}
+#leaders{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:2}
+.co{position:absolute; pointer-events:auto; width:236px; background:var(--panel-solid); border:1px solid var(--line); border-radius:14px; padding:10px 12px; display:flex; gap:10px; box-shadow:0 8px 22px rgba(20,33,61,.08)}
+.co .ic{flex:none; width:32px; height:32px; border-radius:9px; background:var(--chip); color:var(--c); display:grid; place-items:center}
+.co h3{font-size:.92rem; margin:1px 0 3px}
+.co p{margin:0; font-size:.78rem; line-height:1.4; color:var(--muted)}
+.s-tl{left:0; top:0} .s-tr{right:0; top:0} .s-bl{left:0; bottom:0} .s-br{right:0; bottom:0}
+.s-ml{left:0; top:50%; transform:translateY(-50%)} .s-mr{right:0; top:50%; transform:translateY(-50%)} .s-tc{left:50%; top:0; transform:translateX(-50%)}
+#tip{position:fixed; pointer-events:none; z-index:5; background:var(--term); color:var(--term-ink); padding:4px 8px; border-radius:6px; font-family:"IBM Plex Mono", monospace; font-size:.8rem; display:none; white-space:nowrap}
+#loading{position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); z-index:10}
+@media (max-width:1180px){
+  :root{--rw:360px} #deco{display:none}
+  /* area papan menyempit: kartu keterangan diringkas jadi judul saja (isi lengkap muncul saat kursor diarahkan) */
+  .co{width:auto; max-width:210px; padding:7px 10px; gap:8px; align-items:center}
+  .co .ic{width:26px; height:26px; border-radius:8px} .co .ic svg{width:16px; height:16px}
+  .co h3{font-size:.84rem; margin:0} .co p{display:none}
+}
+@media (max-width:980px){
+  body{overflow:auto}
+  #view{position:relative; height:58vh; inset:auto}
+  #brand{position:absolute; left:14px; top:calc(12px + var(--st)); gap:8px}
+  #brand svg{width:32px; height:32px} #brand h1{font-size:20px} #brand p{font-size:9px; letter-spacing:1.5px; margin-top:5px}
+  #callouts{position:absolute; left:10px; right:10px; top:calc(62px + var(--st)); bottom:10px}
+  #leaders{position:absolute}
+  .co{width:auto; max-width:47%; padding:6px 8px; gap:7px; border-radius:11px}
+  .co .ic{width:24px; height:24px; border-radius:7px} .co .ic svg{width:15px; height:15px}
+  .co h3{font-size:.75rem; margin:0} .co p{display:none}
+  #lessonbar{position:static; height:auto; margin:12px}
+  #hint{display:none}
+  #side{position:static; width:auto; margin:12px}
+  #content{overflow:visible}
+  #dock{height:260px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage"><div id="loading">Memuat papan 3D…</div></div>
+  <svg id="leaders" aria-hidden="true"></svg>
+  <div id="callouts" aria-label="Keterangan bagian papan"></div>
+</div>
+<header id="brand">
+  <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"><path d="M10 20a17 17 0 0 1 24 0"/><path d="M15 25.5a10 10 0 0 1 14 0"/></g><circle cx="22" cy="32" r="3.6" fill="var(--accent)"/><path d="M22 35.5v6" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/></svg>
+  <div><h1>BELAJAR <span>LoRa</span></h1><p>RAKIT · PROGRAM · UJI JARAK</p></div>
+</header>
+<svg id="deco" width="330" height="80" viewBox="0 0 330 80" aria-hidden="true">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 5"><path d="M10 66c40-50 90-50 130 0"/><path d="M30 66c28-32 62-32 90 0"/></g>
+  <g fill="currentColor"><circle cx="180" cy="18" r="2"/><circle cx="194" cy="18" r="2"/><circle cx="208" cy="18" r="2"/><circle cx="180" cy="32" r="2"/><circle cx="194" cy="32" r="2"/><circle cx="208" cy="32" r="2"/></g>
+  <g transform="translate(270 40)" stroke="currentColor" stroke-width="2" fill="none"><path d="M-18-8L18 8M-18 8L18-8"/><rect x="-7" y="-4" width="14" height="8" rx="2" fill="currentColor"/><ellipse cx="-20" cy="-9" rx="9" ry="2.5"/><ellipse cx="20" cy="-9" rx="9" ry="2.5"/><ellipse cx="-20" cy="9" rx="9" ry="2.5"/><ellipse cx="20" cy="9" rx="9" ry="2.5"/></g>
+</svg>
+<div id="tip"></div>
+<nav id="lessonbar" aria-label="Pelajaran">
+  <div class="head"><h2>PELAJARAN</h2><p id="hint">Seret untuk memutar, klik kanan atau Shift+seret untuk menggeser, gulir atau cubit untuk zoom.</p></div>
+  <ol id="lessonList"></ol>
+</nav>
+<aside id="side">
+  <div id="status" class="panel">
+    <div class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></div>
+    <div class="pg"><span>KEMAJUAN <b id="progress">0/6</b></span><div class="bar"><i id="progBar" style="width:0"></i></div></div>
+    <button class="pill" id="themeBtn" type="button" aria-label="Ganti tema">Tema: Otomatis</button>
+  </div>
+  <main id="content" class="panel" aria-live="polite"></main>
+  <section id="dock" aria-label="Serial Monitor"></section>
+</aside>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script>
+setTimeout(function(){if(!window.__ok)document.getElementById("loading").textContent="Papan 3D gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.";},12000);
+</script>
+<script type="module">
+import * as THREE from "three";
+import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
+(function(){
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+/* =================== DATA =================== */
+var RFM_TOP=["ANA","GND","DIO3","DIO4","3.3V","DIO0","DIO1","DIO2"];
+var RFM_BOT=["GND","DIO5","RESET","NSS","SCK","MOSI","MISO","GND"];
+var ESP_L=["EN","VP","VN","D34","D35","D32","D33","D25","D26","D27","D14","D12","D13","GND","VIN"];
+var ESP_R=["D23","D22","TX0","RX0","D21","D19","D18","D5","TX2","RX2","D4","D2","D15","GND","3V3"];
+var NEED=[["3.3V","3V3","Listrik"],["GND","GND","Listrik"],["SCK","D18","Data"],["MISO","D19","Data"],["MOSI","D23","Data"],["NSS","D5","Kontrol"],["RESET","D14","Kontrol"],["DIO0","D2","Kontrol"]];
+// kunci pin 3D untuk sambungan yang benar (RFM95 → ESP32), dipakai pasang otomatis
+var RK={"3.3V":"3.3V#T4","GND":"GND#T1","SCK":"SCK#B4","MISO":"MISO#B6","MOSI":"MOSI#B5","NSS":"NSS#B3","RESET":"RESET#B2","DIO0":"DIO0#T5"};
+var EK={"3.3V":"3V3#R","GND":"GND#R","SCK":"D18#R","MISO":"D19#R","MOSI":"D23#R","NSS":"D5#R","RESET":"D14#L","DIO0":"D2#R"};
+// urutan langkah pasang otomatis: antena dulu (slide 8 dan 10), lalu kabel sesuai tabel slide 9
+var STEP_INFO={
+  ANA:"Antena dipasang lebih dulu. Modul tidak boleh dinyalakan tanpa antena.",
+  "3.3V":"Memberi daya 3,3 V ke modul. Jangan ke VIN, karena VIN membawa sekitar 5 V.",
+  GND:"Jalur kembali listrik. Cukup satu pin GND yang disambung.",
+  SCK:"Detak jam yang mengatur irama pengiriman data.",
+  MISO:"Data dari modul ke ESP32.",
+  MOSI:"Data dari ESP32 ke modul.",
+  NSS:"Memilih modul saat ESP32 ingin berbicara dengannya.",
+  RESET:"Dipakai ESP32 untuk memulai ulang modul.",
+  DIO0:"Memberi tanda ke ESP32, misalnya ada pesan masuk."};
+var STEPS=1+NEED.length;
+var WCOL={"3.3V":0xd6372b,"GND":0x2b2f36,"SCK":0xe0b000,"MISO":0x2e9d4f,"MOSI":0x2f6db5,"NSS":0xe07a1f,"RESET":0x8a4fc7,"DIO0":0xe8edf5};
+
+var LESSONS=[
+ {id:"rfm",t:"Kenalan dengan RFM95"},
+ {id:"esp",t:"Kenalan dengan ESP32"},
+ {id:"rangkai",t:"Rangkai kabel"},
+ {id:"program",t:"Unggah program"},
+ {id:"jarak",t:"Uji jarak dan SF"}
+];
+
+/* =================== STATE =================== */
+function fresh(){return {
+  wires:{}, sel:null, antenna:false, damaged:false,
+  tx:{freq:921,sf:7,sync:"0xF3"}, rx:{freq:921,sf:7,sync:"0xF3"},
+  distV:420, env:"terbuka",
+  run:{tx:false,rx:false}, init:{tx:null,rx:null}, counter:0, txHalted:false,
+  logs:{tx:[],rx:[]}, visited:{}, compTab:"ringkas", codeSide:"tx", dockTab:"tx", tests:[], enHint:false, lastStep:null
+};}
+var S=fresh();
+
+/* =================== RADIO MODEL =================== */
+var SENS={7:-123,9:-129,12:-137}, NEXP={kota:3.5,terbuka:3.0,udara:2.5};
+var ENVN={kota:"perkotaan",terbuka:"area terbuka",udara:"udara (drone)"};
+function distKm(){return 0.05*Math.pow(10,S.distV/1000*Math.log10(800));}
+function kmToV(k){return Math.log10(k/0.05)/Math.log10(800)*1000;} // kebalikan distKm, untuk tombol jarak cepat
+var QUICK_KM=[0.1,0.25,0.5,1,2,5,10];
+function meanRssi(d,env){return 16-(31.67+10*NEXP[env]*Math.log10(d*1000));}
+function phi(x){var t=1/(1+0.2316419*Math.abs(x)),d=0.3989423*Math.exp(-x*x/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p;}
+function rangeKm(sf,env){return Math.pow(10,(16-(SENS[sf]+10)-31.67)/(10*NEXP[env]))/1000;}
+function toaMs(sf,len){var ts=Math.pow(2,sf)/125,de=sf>=11?1:0,n=8+Math.max(Math.ceil((8*len-4*sf+28+16)/(4*(sf-2*de)))*5,0);return (12.25+n)*ts;}
+function kbps(sf){return sf*0.8*125000/Math.pow(2,sf)/1000;}
+var BENCH_KM=0.003; // dua papan di meja yang sama: sekitar 3 m
+// SNR = RSSI dikurangi derau dasar BW 125 kHz (−174 + 10·log10(125000) + NF 6 dB ≈ −117 dBm), dibatasi +10 dB seperti nilai yang dilaporkan modul
+var NOISE=-117; function snr(r){return Math.min(10,r-NOISE);}
+// uji lapangan sesuai slide: kirim 100 pesan di satu titik, catat yang sampai, RSSI, dan SNR
+function test100(){
+  var dk=distKm(),got=0,rs=0,ss=0;
+  for(var i=0;i<100;i++){var r=meanRssi(dk,S.env)+gauss()*4;if(r>=SENS[S.tx.sf]){got++;rs+=r;ss+=snr(r);}}
+  S.tests.unshift({d:dk,env:S.env,sf:S.tx.sf,got:got,rssi:got?rs/got:null,snr:got?ss/got:null}); S.tests.length=Math.min(S.tests.length,6);
+}
+function num(v,dec){return v.toFixed(dec).replace(".",",").replace("-","−");}
+function fmtD(k){return k<1?Math.round(k*1000)+" m":(k<10?k.toFixed(1).replace(".",","):Math.round(k))+" km";}
+function gauss(){var u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+/* =================== DIAGNOSIS =================== */
+function wiredTo(name){var o=[];Object.keys(S.wires).forEach(function(k){if(k.split("#")[0]===name)o.push(S.wires[k].split("#")[0]);});return o;}
+function diagnose(){
+  var d={level:"ok",items:[],initOk:true,dio0:true};
+  var v=wiredTo("3.3V"), g=wiredTo("GND");
+  if(v.indexOf("VIN")>=0){d.level="rusak";d.items.push(["bad","3.3V modul tersambung ke VIN","VIN membawa sekitar 5V dari USB. Tegangan ini terlalu tinggi dan bisa merusak modul secara permanen."]);}
+  if(v.indexOf("GND")>=0&&g.indexOf("3V3")>=0){d.level="rusak";d.items.push(["bad","Kabel daya terbalik","3.3V dan GND tertukar. Polaritas terbalik bisa merusak modul."]);}
+  var power=v.indexOf("3V3")>=0&&g.indexOf("GND")>=0;
+  if(d.level!=="rusak"&&!power){d.initOk=false;d.items.push(["bad","Modul belum mendapat daya","Sambungkan 3.3V ke 3V3 dan salah satu GND ke GND."]);}
+  var wrong=[];NEED.slice(2).forEach(function(n){if(wiredTo(n[0]).indexOf(n[1])<0)wrong.push(n[0]);});
+  var mi=wiredTo("MISO"),mo=wiredTo("MOSI"),swap=mi.indexOf("D23")>=0&&mo.indexOf("D19")>=0;
+  if(swap)d.items.push(["bad","MISO dan MOSI tertukar","Arah data terbalik, ESP32 tidak bisa membaca modul. Tidak merusak, cukup ditukar kembali."]);
+  var spi=wrong.filter(function(w){return w!=="DIO0";});
+  if(spi.length){d.initOk=false;if(!swap||spi.length>2)d.items.push(["bad","Belum benar: "+spi.join(", "),"ESP32 tidak bisa berkomunikasi dengan modul, jadi program terus mencetak titik. Tidak merusak; perbaiki sesuai tabel."]);}
+  if(wrong.indexOf("DIO0")>=0){d.dio0=false;d.items.push(["warn","DIO0 belum ke D2","Modul tetap menyala, tetapi pin ini memberi tanda pesan masuk ke ESP32."]);}
+  if(wiredTo("ANA").length)d.items.push(["warn","Pin ANA untuk antena","Pin ini tidak disambung ke ESP32. Lepas kabelnya."]);
+  if(!S.antenna)d.items.push(["warn","Antena belum terpasang","Mengirim tanpa antena bisa merusak pemancar."]);
+  if(d.level==="rusak")d.initOk=false;
+  return d;
+}
+function placeWire(n){delete S.wires[RK[n]];Object.keys(S.wires).forEach(function(k){if(S.wires[k]===EK[n])delete S.wires[k];});S.wires[RK[n]]=EK[n];}
+function wireAll(){S.wires={};NEED.forEach(function(n){placeWire(n[0]);});S.antenna=true;S.sel=null;}
+function nextStep(){if(!S.antenna)return "ANA";for(var i=0;i<NEED.length;i++)if(wiredTo(NEED[i][0]).indexOf(NEED[i][1])<0)return NEED[i][0];return null;}
+function stepsDone(){return (S.antenna?1:0)+NEED.filter(function(n){return wiredTo(n[0]).indexOf(n[1])>=0;}).length;}
+function linkReady(){return S.run.tx&&S.init.tx===true&&S.run.rx&&S.init.rx===true&&S.antenna&&!S.txHalted&&diagnose().dio0;}
+function circuitReady(){var d=diagnose();return d.level==="ok"&&d.initOk&&d.dio0&&S.antenna&&!S.damaged;}
+
+/* =================== THREE SCENE =================== */
+var stage=$("stage"), renderer, scene, camera, bench, field, raycaster=new THREE.Raycaster(), mouse=new THREE.Vector2();
+var pins=[], wireGroup, antennaMesh, usbMesh, ledMesh, rings=[], packets=[], fieldObj={};
+var cam={target:new THREE.Vector3(0,2,0),r:36,theta:0.7,phi:0.95}, camGoal=null, R_MIN=2, R_MAX=80;
+
+function canvasTex(w,h,draw){var c=document.createElement("canvas");c.width=w;c.height=h;var x=c.getContext("2d");draw(x,w,h);var t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+function mat(color,o){o=o||{};return new THREE.MeshStandardMaterial(Object.assign({color:color,roughness:.6,metalness:0},o));}
+function box(w,h,d,m){var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.castShadow=true;b.receiveShadow=true;return b;}
+
+function init3D(){
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  stage.innerHTML=""; stage.appendChild(renderer.domElement);
+  scene=new THREE.Scene();
+  // cahaya lingkungan lembut: logam tampak mengilap tanpa bayangan keras
+  scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+  scene.environmentIntensity=0.6;
+  camera=new THREE.PerspectiveCamera(24,1,0.05,300);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x8a94a8,0.8));
+  var sun=new THREE.DirectionalLight(0xffffff,2.3); sun.position.set(-7,14,9); sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=14; sun.shadow.camera.bottom=-14; sun.shadow.camera.far=60; sun.shadow.bias=-0.0003; sun.shadow.normalBias=0.02;
+  scene.add(sun);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",themeBench);
+  buildBench(); buildField();
+  resize(); window.addEventListener("resize",resize);
+  bindControls();
+  requestAnimationFrame(loop);
+}
+function resize(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  // pusatkan papan di area kosong antara header, kolom kanan, dan daftar pelajaran
+  if(window.innerWidth>980){var r=$("callouts").getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;camera.setViewOffset(w,h,w/2-cx,h/2-cy,w,h);}else camera.clearViewOffset();
+  camera.updateProjectionMatrix();}
+
+/* ---------- bench (1 satuan = 1 cm, ukuran sesuai benda asli) ---------- */
+// satu stripboard per set (sesuai slide): ESP32 dan RFM95 dirakit di atasnya; SB_TOP = permukaan atas stripboard
+var PITCH=0.254, SB_TOP=0.28, ESP_POS=new THREE.Vector3(-2.5,SB_TOP,0), RFM_POS=new THREE.Vector3(3.4,0,0.2), antMid=new THREE.Vector3(), pwrLed;
+var gold, silver, plastic, solder, dupontMat, shadowMat, benchGrid, benchFog, selRing, hlRings=[], wireMats={}, hitMat=new THREE.MeshBasicMaterial({visible:false});
+function M(c,r,m,o){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r==null?0.6:r,metalness:m||0},o||{}));}
+function rbox(w,h,d,r,m){return new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,Math.min(r,Math.min(w,h,d)/2-0.001)),m);}
+function bx(w,h,d,m){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);}
+function at(o,x,y,z){o.position.set(x,y,z);return o;}
+function decal(w,d,map,y){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),M(0xffffff,0.6,0,{map:map,transparent:true,polygonOffset:true,polygonOffsetFactor:-2}));m.rotation.x=-Math.PI/2;m.position.y=y;m.userData.flat=true;return m;}
+function legs(list,y0,y1){var im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.064,y1-y0,0.064),gold,list.length),m=new THREE.Matrix4();list.forEach(function(p,i){im.setMatrixAt(i,m.makeTranslation(p[0],(y0+y1)/2,p[1]));});return im;}
+// pin yang bisa diklik: y = dasar pin (atas plastik header), tempat konektor Dupont duduk
+function addPin(g,side,key,name,x,y,z){
+  var vis=at(bx(0.064,0.6,0.064,gold.clone()),x,y+0.3,z); g.add(vis);
+  var hit=at(new THREE.Mesh(new THREE.BoxGeometry(0.24,0.9,0.24),new THREE.MeshBasicMaterial({visible:false})),x,y+0.35,z);
+  hit.userData={side:side,key:key,name:name,vis:vis,top:new THREE.Vector3(x,y,z).add(g.position)}; g.add(hit); pins.push(hit);
+}
+function themeBench(){
+  var cs=getComputedStyle(document.documentElement), g=cs.getPropertyValue("--grid").trim()||"#b9c5d4";
+  if(benchGrid){bench.remove(benchGrid);benchGrid.geometry.dispose();benchGrid.material.dispose();}
+  benchGrid=new THREE.GridHelper(60,60,g,g); benchGrid.material.transparent=true; benchGrid.material.opacity=0.7; benchGrid.position.y=0.002; bench.add(benchGrid);
+  benchFog=new THREE.Fog(cs.getPropertyValue("--bg2").trim()||"#c9d5e3",50,95); if(bench.visible)scene.fog=benchFog;
+  shadowMat.opacity=parseFloat(cs.getPropertyValue("--shadow"))||0.2;
+}
+function buildBench(){
+  bench=new THREE.Group(); scene.add(bench);
+  gold=M(0xe2b65a,0.3,0.85); silver=M(0xd5dae0,0.28,0.9); plastic=M(0x1a1c21,0.55); solder=M(0xc9cdd3,0.22,0.95); dupontMat=M(0x18191d,0.5);
+  shadowMat=new THREE.ShadowMaterial({opacity:0.2});
+  var fl=new THREE.Mesh(new THREE.PlaneGeometry(120,120),shadowMat); fl.rotation.x=-Math.PI/2; fl.receiveShadow=true; bench.add(fl);
+  themeBench();
+  buildStrip(); buildESP(); buildRFM();
+  wireGroup=new THREE.Group(); bench.add(wireGroup);
+  selRing=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.035,8,32),new THREE.MeshBasicMaterial({color:0xff7a00})); selRing.rotation.x=Math.PI/2; selRing.visible=false; bench.add(selRing);
+  // cincin berdenyut di pin yang baru dipasang lewat langkah otomatis (terlihat menembus kabel)
+  hlRings=[0,1].map(function(){
+    var g=new THREE.Group(), mt=function(){return new THREE.MeshBasicMaterial({color:0xff8a1f,transparent:true,depthTest:false});};
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.07,8,48),mt()); ring.rotation.x=Math.PI/2;
+    var arrow=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.6,20),mt()); arrow.rotation.x=Math.PI; // panah menunjuk ke bawah
+    [ring,arrow].forEach(function(m){m.renderOrder=5;g.add(m);}); g.userData={ring:ring,arrow:arrow}; g.visible=false; bench.add(g); return g;});
+  // kabel USB dari port micro-USB
+  var u0=ESP_POS.clone().add(new THREE.Vector3(0,0.6,2.62)), cab=M(0x23262c,0.55);
+  usbMesh=new THREE.Group();
+  usbMesh.add(at(rbox(0.62,0.36,1.0,0.08,cab),u0.x,u0.y,u0.z+0.5));
+  var uc=new THREE.CatmullRomCurve3([u0.clone().add(new THREE.Vector3(0,0,1)),u0.clone().add(new THREE.Vector3(0,-0.1,2)),u0.clone().add(new THREE.Vector3(0.5,-0.6,3.2)),u0.clone().add(new THREE.Vector3(2.2,-0.75,6))]);
+  usbMesh.add(new THREE.Mesh(new THREE.TubeGeometry(uc,48,0.13,10),cab)); bench.add(usbMesh);
+  bench.traverse(function(o){if(o.isMesh&&!o.userData.flat&&o!==fl){o.castShadow=true;o.receiveShadow=true;}});
+}
+/* ESP32 DevKit V1, 28 x 51,5 mm, pin header menghadap ke atas */
+function buildESP(){
+  var g=new THREE.Group(); g.position.copy(ESP_POS); bench.add(g);
+  var W=2.8,L=5.15,T=0.16,Y=0.3,top=Y+T, zs=function(i){return -1.628+i*PITCH;};
+  g.add(at(rbox(W,T,L,0.07,M(0x1d2129,0.6)),0,Y+T/2,0));
+  g.add(decal(W,L,canvasTex(560,1030,function(x){
+    x.fillStyle="#eef1f6"; x.textBaseline="middle"; x.font="600 17px 'IBM Plex Mono'";
+    for(var i=0;i<15;i++){var y=(zs(i)+L/2)*200; x.textAlign="left"; x.fillText(ESP_L[i],58,y); x.textAlign="right"; x.fillText(ESP_R[i],502,y);}
+    x.textAlign="center"; x.font="700 21px 'Space Grotesk'"; x.fillText("ESP32 DEVKIT V1",280,540);
+    x.font="600 15px 'IBM Plex Mono'"; x.fillText("EN",116,1000); x.fillText("BOOT",444,1000); x.fillText("PWR",130,628); x.fillText("IO2",430,628);
+    x.strokeStyle="#eef1f6"; x.lineWidth=2; x.strokeRect(90,0,380,515);
+  }),top+0.001));
+  var legXY=[];
+  [[-1.27,ESP_L,"L"],[1.27,ESP_R,"R"]].forEach(function(col){
+    g.add(at(rbox(PITCH,0.25,15*PITCH,0.02,plastic),col[0],top+0.125,zs(7)));
+    col[1].forEach(function(n,i){addPin(g,"e",n+"#"+col[2],n,col[0],top+0.25,zs(i));legXY.push([col[0],zs(i)]);});
+  });
+  g.add(legs(legXY,0.02,Y));
+  // modul WROOM-32: PCB, antena PCB berliku, tutup logam
+  g.add(at(bx(1.8,0.08,2.55,M(0x1f2a3d,0.55)),0,top+0.04,-1.3));
+  g.add(at(decal(1.8,0.6,canvasTex(360,120,function(x,w,h){x.fillStyle="#1f2a3d";x.fillRect(0,0,w,h);x.strokeStyle="#d9b25a";x.lineWidth=7;x.lineJoin="round";x.beginPath();var px=40;x.moveTo(px,95);for(var k=0;k<7;k++){x.lineTo(px,25);px+=20;x.lineTo(px,25);x.lineTo(px,95);px+=20;x.lineTo(px,95);}x.stroke();}),0),0,top+0.081,-2.275));
+  g.add(at(rbox(1.6,0.24,1.76,0.035,silver),0,top+0.2,-0.945));
+  g.add(at(decal(1.5,1.66,canvasTex(300,332,function(x,w){x.fillStyle="#3a414c";x.textAlign="center";x.font="700 34px 'Space Grotesk'";x.fillText("ESP32",w/2,190);x.font="600 19px 'IBM Plex Mono'";x.fillText("WROOM-32",w/2,224);x.fillText("Wi-Fi · BT",w/2,280);x.strokeStyle="#3a414c";x.lineWidth=7;x.lineCap="round";[22,40,58].forEach(function(r){x.beginPath();x.arc(w/2,140,r,-Math.PI*0.78,-Math.PI*0.22);x.stroke();});}),0),0,top+0.321,-0.945));
+  // USB, tombol EN/BOOT, regulator, chip USB, LED, komponen kecil
+  g.add(at(rbox(0.78,0.28,0.6,0.05,silver),0,top+0.14,2.3), at(bx(0.58,0.13,0.02,M(0x111318,0.5)),0,top+0.14,2.605));
+  [-0.82,0.82].forEach(function(x){g.add(at(rbox(0.5,0.16,0.38,0.03,silver),x,top+0.08,2.1), at(rbox(0.22,0.1,0.16,0.03,M(0x22252b,0.5)),x,top+0.2,2.1));});
+  g.add(at(bx(0.66,0.16,0.36,plastic),-0.42,top+0.08,1.32), at(bx(0.3,0.04,0.14,silver),-0.42,top+0.02,1.06));
+  g.add(at(bx(0.5,0.09,0.5,M(0x15171b,0.45)),0.4,top+0.045,0.78));
+  pwrLed=at(bx(0.16,0.08,0.09,M(0xff5a4f,0.3,0,{emissive:0xff2a1f,emissiveIntensity:0})),-0.75,top+0.04,0.34); g.add(pwrLed); // menyala saat USB dicolok
+  ledMesh=at(bx(0.16,0.08,0.09,M(0xb9c6d8,0.3,0,{emissive:0x2f7bff,emissiveIntensity:0})),0.75,top+0.04,0.34); g.add(ledMesh);
+  var smd=M(0xcfb38a,0.55), cap=M(0x9b7a55,0.5);
+  [[-0.2,1.75],[0.2,1.75],[0.6,1.5],[-0.85,1.6],[0.85,1.2],[-0.1,0.35],[0.1,0.55],[0.95,0.75],[-0.95,0.95],[-0.2,1.05],[0.6,0.2]].forEach(function(p,i){g.add(at(bx(0.18,0.07,0.09,i%3?smd:cap),p[0],top+0.035,p[1]));});
+  // titik tujuan garis kartu keterangan
+  mark(g,"espCan",0,top+0.33,-0.945); mark(g,"usb",0,top+0.14,2.62); mark(g,"led",0.75,top+0.08,0.34);
+  mark(g,"pin3v3",1.27,top+0.85,zs(14)); mark(g,"btn",-0.82,top+0.25,2.1); mark(g,"espRight",1.27,top+0.85,zs(6));
+}
+function mark(g,name,x,y,z){var o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);ANCH[name]=o;}
+/* stripboard 10,8 x 6,4 cm, lubang 2,54 mm, jalur tembaga di bawah; ESP32 dan RFM95 sama-sama di atasnya */
+function buildStrip(){
+  var W=10.8,D=6.4,T=0.16,cols=Math.floor(W/PITCH),rows=Math.floor(D/PITCH),ox=(W*100-(cols-1)*25.4)/2,oy=(D*100-(rows-1)*25.4)/2;
+  var holes=function(x,w,h,strip){for(var j=0;j<rows;j++){var y=oy+j*25.4;if(strip){x.fillStyle="#c98549";x.fillRect(0,y-10,w,20);}for(var i=0;i<cols;i++){var cx=ox+i*25.4;x.fillStyle=strip?"#e0a06a":"#ccb085";x.beginPath();x.arc(cx,y,5.5,0,7);x.fill();x.fillStyle="#6b4f2e";x.beginPath();x.arc(cx,y,2.8,0,7);x.fill();}}};
+  var side=M(0xc4a374,0.85);
+  bench.add(at(new THREE.Mesh(new THREE.BoxGeometry(W,T,D),[side,side,
+    M(0xffffff,0.85,0,{map:canvasTex(W*100,D*100,function(x,w,h){x.fillStyle="#dcc49c";x.fillRect(0,0,w,h);holes(x,w,h,false);})}),
+    M(0xffffff,0.5,0.3,{map:canvasTex(W*100,D*100,function(x,w,h){x.fillStyle="#d9c095";x.fillRect(0,0,w,h);holes(x,w,h,true);})}),side,side]),0.9,SB_TOP-T/2,0));
+}
+/* RFM95 (16 x 16 mm, pin 2 mm) di atas pin header yang disolder ke stripboard, antena kawat di pin ANA */
+function buildRFM(){
+  var g=new THREE.Group(); g.position.copy(RFM_POS); bench.add(g);
+  var top=SB_TOP;
+  var ry=top+0.2, rt=ry+0.1;
+  [-0.7,0.7].forEach(function(z){g.add(at(bx(1.6,0.2,0.2,plastic),0,top+0.1,z));});
+  g.add(at(rbox(1.6,0.1,1.6,0.03,M(0x2b8a4e,0.55)),0,ry+0.05,0));
+  for(var i=0;i<8;i++){var x=-0.7+i*0.2;[-0.79,0.79].forEach(function(z){g.add(at(bx(0.12,0.106,0.1,gold),x,ry+0.05,z));var s=at(new THREE.Mesh(new THREE.SphereGeometry(0.06,12,8),solder),x,rt+0.005,z*0.95);s.scale.y=0.55;g.add(s);});}
+  g.add(at(rbox(1.28,0.22,1.28,0.035,silver),0,rt+0.11,0));
+  g.add(at(decal(1.2,1.2,canvasTex(240,240,function(x,w){x.fillStyle="#39414d";x.textAlign="center";x.font="700 40px 'Space Grotesk'";x.fillText("RFM95W",w/2,118);x.font="600 19px 'IBM Plex Mono'";x.fillText("LoRa · SX1276",w/2,156);x.beginPath();x.arc(28,28,7,0,7);x.fill();}),0),0,rt+0.221,0));
+  var a0=new THREE.Vector3(-0.7,rt+0.02,-0.82);
+  var curve=new THREE.CatmullRomCurve3([a0,a0.clone().add(new THREE.Vector3(-0.03,0.22,-0.08)),a0.clone().add(new THREE.Vector3(-0.05,1.4,-0.1)),a0.clone().add(new THREE.Vector3(-0.05,8.0,-0.1))]);
+  antennaMesh=new THREE.Mesh(new THREE.TubeGeometry(curve,80,0.032,10),M(0xc77b3c,0.3,0.85)); g.add(antennaMesh);
+  antMid.copy(a0).add(new THREE.Vector3(-0.05,5.2,-0.1)).add(RFM_POS);
+  // pin header 2,54 mm di stripboard, sejajar dengan pin RFM95, untuk kabel jumper
+  [[-1.62,RFM_TOP,"T"],[1.62,RFM_BOT,"B"]].forEach(function(row){
+    g.add(at(rbox(8*PITCH,0.25,PITCH,0.02,plastic),0,top+0.125,row[0]));
+    row[1].forEach(function(n,i){addPin(g,"r",n+"#"+row[2]+i,n,-0.889+i*PITCH,top+0.25,row[0]);});
+  });
+  mark(g,"rfmCan",0,rt+0.23,0); mark(g,"ana",-0.7,rt+0.03,-0.82); mark(g,"hdrA",0,top+0.85,-1.62); mark(g,"hdrB",0,top+0.85,1.62);
+  mark(g,"strip",2.2,top,1.4); mark(g,"antMid",a0.x-0.05,a0.y+5.2,a0.z-0.1); mark(bench,"spi",0,0,0);
+}
+function pinByKey(key){for(var i=0;i<pins.length;i++)if(pins[i].userData.key===key)return pins[i];return null;}
+function wireMat(c){return wireMats[c]||(wireMats[c]=M(c,0.45));}
+
+/* kabel jumper dengan konektor Dupont di kedua ujung */
+function drawWires(){
+  while(wireGroup.children.length){var c=wireGroup.children.pop();c.geometry.dispose();}
+  var idx=0; spiOn=false;
+  Object.keys(S.wires).forEach(function(rk){
+    var a=pinByKey(rk),b=pinByKey(S.wires[rk]); if(!a||!b)return;
+    var name=rk.split("#")[0], wm=wireMat(WCOL[name]!==undefined?WCOL[name]:0x9aa3b5), k=idx++;
+    var add=function(m){m.userData.wire=rk;m.castShadow=true;wireGroup.add(m);};
+    [a.userData.top,b.userData.top].forEach(function(p){add(at(rbox(0.25,0.62,0.25,0.03,dupontMat),p.x,p.y+0.31,p.z));add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.065,0.16,12),wm),p.x,p.y+0.7,p.z));});
+    var A=a.userData.top.clone().setY(a.userData.top.y+0.76), B=b.userData.top.clone().setY(b.userData.top.y+0.76), mid=A.clone().lerp(B,0.5);
+    mid.y+=1.3+k*0.16; mid.z+=(k%2?0.18:-0.18);
+    var curve=new THREE.CatmullRomCurve3([A,A.clone().setY(A.y+0.6),mid,B.clone().setY(B.y+0.6),B],false,"centripetal");
+    add(new THREE.Mesh(new THREE.TubeGeometry(curve,96,0.048,10),wm));
+    if(name==="SCK"){ANCH.spi.position.copy(curve.getPoint(0.5));spiOn=true;}
+    var hit=new THREE.Mesh(new THREE.TubeGeometry(curve,32,0.2,6),hitMat); hit.userData.wire=rk; wireGroup.add(hit); // area klik lebih besar dari kabel tipis
+  });
+  var used=Object.keys(S.wires).concat(Object.values(S.wires));
+  pins.forEach(function(h){var sel=S.sel===h.userData.key, m=h.userData.vis.material;
+    m.emissive.setHex(sel?0xff7a00:0x000000); m.emissiveIntensity=sel?1.2:0; h.userData.vis.visible=sel||used.indexOf(h.userData.key)<0;
+    if(sel){selRing.position.copy(h.userData.top).setY(h.userData.top.y+0.75);}});
+  selRing.visible=!!S.sel;
+  var hl=!S.lastStep||curLesson()!=="rangkai"?[]:S.lastStep==="ANA"?[ANCH.ana.getWorldPosition(new THREE.Vector3())]:[RK[S.lastStep],EK[S.lastStep]].map(function(k){return pinByKey(k).userData.top.clone().setY(pinByKey(k).userData.top.y+0.35);});
+  hlRings.forEach(function(m,i){m.visible=!!hl[i];if(hl[i])m.position.copy(hl[i]);});
+  antennaMesh.visible=S.antenna;
+  // kabel USB tercolok dan LED PWR menyala selama ada ESP32 yang menyala (pengirim atau penerima)
+  var powered=S.run.tx||S.run.rx; usbMesh.visible=powered; pwrLed.material.emissiveIntensity=powered?1.2:0;
+}
+
+/* ---------- field: diorama (balok tanah berumput) ---------- */
+function buildField(){
+  field=new THREE.Group(); field.visible=false; scene.add(field);
+  var fl=new THREE.Mesh(new THREE.PlaneGeometry(120,120),shadowMat); fl.rotation.x=-Math.PI/2; fl.position.y=-1.31; fl.receiveShadow=true; field.add(fl);
+  var gTex=canvasTex(256,256,function(x,w,h){x.fillStyle="#8fbf73";x.fillRect(0,0,w,h);for(var i=0;i<500;i++){x.fillStyle="rgba(70,120,55,"+(Math.random()*0.16)+")";x.fillRect(Math.random()*w,Math.random()*h,3,3);}});
+  gTex.wrapS=gTex.wrapT=THREE.RepeatWrapping; gTex.repeat.set(6,5);
+  field.add(at(rbox(17,1.2,13.5,0.3,M(0x9c7350,0.9)),0,-0.7,-1));
+  field.add(at(rbox(17.02,0.24,13.52,0.1,M(0xffffff,0.95,0,{map:gTex})),0,-0.12,-1));
+  fieldObj.path=at(bx(16,0.03,1.4,M(0xd9c49a,0.9)),0,0.015,0.1); field.add(fieldObj.path);
+  fieldObj.dash=new THREE.Group(); for(var d=0;d<11;d++)fieldObj.dash.add(at(bx(0.7,0.035,0.08,M(0xf4f1e8,0.8)),-7.2+d*1.45,0.02,0.1)); field.add(fieldObj.dash);
+  fieldObj.tx=deviceModel(0xe07a1f); fieldObj.rx=deviceModel(0x2f6db5);
+  [fieldObj.tx,fieldObj.rx].forEach(function(o){o.scale.setScalar(1.5);});
+  field.add(fieldObj.tx,fieldObj.rx);
+  fieldObj.drone=droneModel(); field.add(fieldObj.drone);
+  fieldObj.city=new THREE.Group(); fieldObj.trees=new THREE.Group(); field.add(fieldObj.city,fieldObj.trees);
+  var seed=7; function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  var wall=[0xe8d9c4,0xcfdbe8,0xdfe6d6,0xe9cfc4], win=canvasTex(64,128,function(x,w,h){x.fillStyle="#ffffff";x.fillRect(0,0,w,h);x.fillStyle="#7f9bbd";for(var r=0;r<6;r++)for(var c=0;c<3;c++)x.fillRect(8+c*19,10+r*20,11,12);});
+  for(var i=0;i<26;i++){var h=1+rnd()*3.2,bw=0.9+rnd()*0.7,bd=0.9+rnd()*0.7,col=wall[i%4],z=rnd()<.75?-(1.6+rnd()*4):(2.2+rnd()*1.5),x=-5.5+rnd()*11;
+    fieldObj.city.add(at(rbox(bw,h,bd,0.06,M(col,0.85,0,{map:win})),x,h/2,z), at(rbox(bw+0.08,0.12,bd+0.08,0.04,M(new THREE.Color(col).multiplyScalar(0.8),0.8)),x,h+0.04,z));}
+  var greens=[0x5f9e5a,0x4f8c52,0x78b06a];
+  for(var j=0;j<18;j++){var t=new THREE.Group(),s=0.8+rnd()*0.5;t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.6,8),M(0x7a5a3a,0.9)),0,0.3,0));
+    var cr=at(new THREE.Mesh(new THREE.IcosahedronGeometry(0.55,0),M(greens[j%3],0.85,0,{flatShading:true})),0,1.05,0); cr.scale.y=1.25; t.add(cr);
+    t.scale.setScalar(s); t.position.set(-7+rnd()*14,0,rnd()<.7?-(2+rnd()*5.2):(2.4+rnd()*1.6)); fieldObj.trees.add(t);}
+  field.traverse(function(o){if(o.isMesh&&o!==fl){o.castShadow=true;o.receiveShadow=true;}});
+  fieldObj.labels={tx:sprite("Pengirim"),rx:sprite("Penerima"),dist:sprite("")};
+  Object.keys(fieldObj.labels).forEach(function(k){field.add(fieldObj.labels[k]);});
+}
+/* perangkat di lapangan: tiang, kotak berwarna, papan ESP32 + RFM95, antena kawat, lampu status di ujung */
+function deviceModel(color){
+  var g=new THREE.Group();
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.5,10),M(0x8a94a6,0.5,0.3)),0,0.25,0));
+  g.add(at(rbox(0.5,0.28,0.68,0.06,M(color,0.55)),0,0.64,0));
+  g.add(at(rbox(0.32,0.04,0.56,0.015,M(0x1d2129,0.6)),0,0.8,0.02));
+  g.add(at(bx(0.18,0.03,0.18,M(0x2b8a4e,0.55)),0,0.835,-0.14), at(bx(0.13,0.03,0.13,silver),0,0.86,-0.14));
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.01,0.01,0.42,6),M(0xc77b3c,0.3,0.85)),-0.06,1.06,-0.12));
+  var tip=new THREE.Mesh(new THREE.SphereGeometry(0.05,12,10),new THREE.MeshStandardMaterial({color:color,emissive:color,emissiveIntensity:0.8})); tip.position.set(0,1.28,-0.12); g.add(tip);
+  g.userData.tip=tip; return g;
+}
+function droneModel(){
+  var g=new THREE.Group(), dark=M(0x2b2f36,0.5), arm=M(0x3a3f48,0.5);
+  g.add(rbox(0.62,0.2,0.62,0.07,dark), at(rbox(0.34,0.08,0.34,0.03,M(0xe07a1f,0.5)),0,0.13,0));
+  [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(s){
+    var a=at(rbox(0.72,0.06,0.08,0.02,arm),s[0]*0.3,0,s[1]*0.3); a.rotation.y=s[0]*s[1]>0?-Math.PI/4:Math.PI/4; g.add(a);
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.1,12),dark),s[0]*0.52,0.06,s[1]*0.52));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.012,28),new THREE.MeshStandardMaterial({color:0xc3ccd8,transparent:true,opacity:0.5})),s[0]*0.52,0.12,s[1]*0.52));});
+  [-0.2,0.2].forEach(function(x){g.add(at(bx(0.03,0.03,0.5,arm),x,-0.2,0));});
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.01,0.01,0.45,6),M(0xc77b3c,0.3,0.85)),0,-0.32,0));
+  return g;
+}
+function sprite(text){
+  var c=document.createElement("canvas");c.width=512;c.height=128;
+  var t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; var s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));
+  s.scale.set(2.4,0.6,1); s.renderOrder=10; s.userData.canvas=c; s.userData.tex=t; setSprite(s,text); return s;
+}
+function setSprite(s,text){var c=s.userData.canvas,x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);if(!text){s.userData.tex.needsUpdate=true;return;}
+  x.font="600 44px Inter, sans-serif";var w=Math.min(x.measureText(text).width+48,c.width);x.fillStyle="rgba(20,33,61,.88)";
+  var x0=(c.width-w)/2;x.beginPath();x.moveTo(x0+24,20);x.arcTo(x0+w,20,x0+w,108,24);x.arcTo(x0+w,108,x0,108,24);x.arcTo(x0,108,x0,20,24);x.arcTo(x0,20,x0+w,20,24);x.fill();
+  x.fillStyle="#ffffff";x.textAlign="center";x.textBaseline="middle";x.fillText(text,c.width/2,66);s.userData.tex.needsUpdate=true;}
+function distFrac(){return Math.log10(distKm()/0.05)/Math.log10(800);}
+// sesuai slide 13: penerima diam di satu titik (kiri), pengirim dibawa menjauh; di mode udara pengirimnya drone
+function layoutField(){
+  var air=S.env==="udara", sx=-5.5, x=sx+1.2+distFrac()*9.8;
+  fieldObj.drone.visible=air; fieldObj.city.visible=S.env==="kota"; fieldObj.trees.visible=S.env!=="kota";
+  fieldObj.path.material.color.setHex(S.env==="kota"?0x8a919c:0xd9c49a); fieldObj.dash.visible=S.env==="kota";
+  fieldObj.rx.position.set(sx,0,0);
+  if(air){fieldObj.tx.visible=false;fieldObj.drone.position.set(x,4.2,0);}else{fieldObj.tx.visible=true;fieldObj.tx.position.set(x,0,0);}
+  fieldObj.labels.rx.position.set(sx,2.6,0);
+  fieldObj.labels.tx.position.set(x,air?5.1:2.6,0);
+  fieldObj.labels.dist.position.set((sx+x)/2,air?3.0:0.5,-0.8); setSprite(fieldObj.labels.dist,fmtD(distKm()));
+}
+function txTip(){return S.env==="udara"?fieldObj.drone.position.clone().add(new THREE.Vector3(0,-0.5,0)):fieldObj.tx.position.clone().add(new THREE.Vector3(0,1.92,-0.18));}
+
+/* ---------- effects ---------- */
+function ring(pos,color,scaleMax,r0){
+  r0=r0||0.06;
+  var m=new THREE.Mesh(new THREE.TorusGeometry(r0,r0>0.1?0.016:0.006,8,64),new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.9}));
+  m.position.copy(pos); m.rotation.x=Math.PI/2; scene.add(m); rings.push({m:m,t:0,max:scaleMax||6});
+}
+function packet(from,to,ok){
+  var m=new THREE.Mesh(new THREE.SphereGeometry(0.12,16,12),new THREE.MeshBasicMaterial({color:ok?0x2bd47a:0xff5a4f,transparent:true,opacity:1}));
+  m.position.copy(from); scene.add(m); packets.push({m:m,a:from.clone(),b:to.clone(),t:0,ok:ok});
+}
+
+/* ---------- camera controls ---------- */
+var drag=null, hoverPin=null;
+function bindControls(){
+  var c=renderer.domElement;
+  c.addEventListener("contextmenu",function(e){e.preventDefault();});
+  var pts={},pinch=0;
+  function pdist(){var k=Object.keys(pts);if(k.length<2)return 0;var a=pts[k[0]],b=pts[k[1]];return Math.hypot(a.x-b.x,a.y-b.y);}
+  c.addEventListener("pointerdown",function(e){pts[e.pointerId]={x:e.clientX,y:e.clientY};if(Object.keys(pts).length===2){pinch=pdist();drag=null;return;}drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey,moved:false};c.setPointerCapture(e.pointerId);});
+  c.addEventListener("pointermove",function(e){if(pts[e.pointerId]){pts[e.pointerId]={x:e.clientX,y:e.clientY};}if(Object.keys(pts).length===2){var d=pdist();if(pinch&&d){cam.r=Math.min(R_MAX,Math.max(R_MIN,cam.r*pinch/d));camGoal=null;}pinch=d;}});
+  ["pointerup","pointercancel"].forEach(function(t){c.addEventListener(t,function(e){delete pts[e.pointerId];if(Object.keys(pts).length<2)pinch=0;});});
+  c.addEventListener("pointermove",function(e){
+    if(drag){var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;camGoal=null;
+      if(drag.pan){var k=cam.r*0.0016,right=new THREE.Vector3(Math.cos(cam.theta),0,-Math.sin(cam.theta)),fwd=new THREE.Vector3(Math.sin(cam.theta),0,Math.cos(cam.theta));cam.target.addScaledVector(right,-dx*k).addScaledVector(fwd,-dy*k);}
+      else{cam.theta-=dx*0.006;cam.phi=Math.min(1.45,Math.max(0.15,cam.phi-dy*0.005));}
+      if(drag.moved)c.classList.add("dragging");return;}
+    hover(e);
+  });
+  c.addEventListener("pointerup",function(e){c.classList.remove("dragging");var d=drag;drag=null;if(d&&!d.moved)clickAt(e);});
+  c.addEventListener("wheel",function(e){e.preventDefault();camGoal=null;cam.r=Math.min(R_MAX,Math.max(R_MIN,cam.r*Math.exp(e.deltaY*0.001)));},{passive:false});
+  window.addEventListener("keydown",function(e){if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;var k=cam.r*0.05,right=new THREE.Vector3(Math.cos(cam.theta),0,-Math.sin(cam.theta)),fwd=new THREE.Vector3(Math.sin(cam.theta),0,Math.cos(cam.theta));
+    var key=e.key.toLowerCase();if(key==="w")cam.target.addScaledVector(fwd,-k);else if(key==="s")cam.target.addScaledVector(fwd,k);else if(key==="a")cam.target.addScaledVector(right,-k);else if(key==="d")cam.target.addScaledVector(right,k);else if(key==="q")cam.theta+=0.08;else if(key==="e")cam.theta-=0.08;else return;camGoal=null;});
+}
+function pick(e,list){var r=renderer.domElement.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(mouse,camera);var h=raycaster.intersectObjects(list,false);return h.length?h[0].object:null;}
+function wiringActive(){return bench.visible&&curLesson()==="rangkai";}
+function hover(e){
+  var tip=$("tip"),c=renderer.domElement;
+  if(!bench.visible){tip.style.display="none";c.classList.remove("hovering");return;}
+  var o=pick(e,pins.concat(wiringActive()?wireGroup.children:[]));
+  if(o&&o.userData.side){tip.textContent=(o.userData.side==="r"?"RFM95 ":"ESP32 ")+o.userData.name;tip.style.display="block";tip.style.left=(e.clientX+14)+"px";tip.style.top=(e.clientY+10)+"px";c.classList.add("hovering");}
+  else if(o&&o.userData.wire){tip.textContent="Klik untuk melepas kabel "+o.userData.wire.split("#")[0];tip.style.display="block";tip.style.left=(e.clientX+14)+"px";tip.style.top=(e.clientY+10)+"px";c.classList.add("hovering");}
+  else{tip.style.display="none";c.classList.remove("hovering");}
+}
+function clickAt(e){
+  if(!wiringActive()){ // di luar pelajaran Rangkai: ketuk pin untuk melihat namanya (layar sentuh tidak punya kursor)
+    hover(e); if(e.pointerType!=="mouse"){clearTimeout(clickAt.t);clickAt.t=setTimeout(function(){$("tip").style.display="none";},2500);} return;}
+  var o=pick(e,pins.concat(wireGroup.children));if(!o)return;
+  S.lastStep=null; // pindah ke cara manual: pesan langkah otomatis tidak berlaku lagi
+  if(o.userData.wire){delete S.wires[o.userData.wire];refresh();return;}
+  var u=o.userData, sel=S.sel?pinByKey(S.sel):null;
+  if(!sel||sel.userData.side===u.side){S.sel=(S.sel===u.key)?null:u.key;refresh();return;}
+  var rk=u.side==="r"?u.key:sel.userData.key, ek=u.side==="e"?u.key:sel.userData.key;
+  Object.keys(S.wires).forEach(function(k){if(S.wires[k]===ek)delete S.wires[k];});
+  S.wires[rk]=ek;S.sel=null;refresh();
+}
+function setCam(t,r,theta,ph){camGoal={target:t.clone(),r:r,theta:theta,phi:ph};}
+
+/* ---------- loop ---------- */
+var last=performance.now(), ledT=0;
+function loop(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(camGoal){var k=1-Math.pow(0.002,dt);cam.target.lerp(camGoal.target,k);cam.r+=(camGoal.r-cam.r)*k;cam.theta+=(camGoal.theta-cam.theta)*k;cam.phi+=(camGoal.phi-cam.phi)*k;if(Math.abs(camGoal.r-cam.r)<0.002&&cam.target.distanceTo(camGoal.target)<0.002)camGoal=null;}
+  camera.position.set(cam.target.x+cam.r*Math.sin(cam.phi)*Math.sin(cam.theta),cam.target.y+cam.r*Math.cos(cam.phi),cam.target.z+cam.r*Math.sin(cam.phi)*Math.cos(cam.theta));
+  camera.lookAt(cam.target);
+  for(var i=rings.length-1;i>=0;i--){var r=rings[i];r.t+=dt;var s=1+r.t*r.max;r.m.scale.set(s,s,s);r.m.material.opacity=Math.max(0,0.9-r.t*0.9);if(r.t>1){scene.remove(r.m);r.m.geometry.dispose();rings.splice(i,1);}}
+  for(var j=packets.length-1;j>=0;j--){var p=packets[j];p.t+=dt/0.9;var tt=Math.min(p.t,1);p.m.position.lerpVectors(p.a,p.b,tt);p.m.position.y+=Math.sin(tt*Math.PI)*0.8;
+    if(!p.ok&&tt>0.55){p.m.material.opacity=Math.max(0,1-(tt-0.55)*3);} if(p.t>=1){if(p.ok)ring(p.b,0x2bd47a,3);scene.remove(p.m);p.m.geometry.dispose();packets.splice(j,1);}}
+  if(ledMesh){ledT=Math.max(0,ledT-dt);ledMesh.material.emissiveIntensity=ledT*4;} // LED biru mati, hanya berkedip saat pesan dikirim
+  hlRings.forEach(function(g){if(g.visible){var p=Math.sin(now/180),u=g.userData;u.ring.scale.setScalar(1+0.25*p);u.ring.material.opacity=0.6+0.35*p;u.arrow.position.y=1.5+0.25*Math.sin(now/220);}});
+  if(fieldObj.drone&&fieldObj.drone.visible){fieldObj.drone.position.y=4.2+Math.sin(now/600)*0.08;}
+  renderer.render(scene,camera); drawLeaders();
+  requestAnimationFrame(loop);
+}
+
+/* =================== SIMULATION =================== */
+function log(k,text,cls){var a=S.logs[k];a.push([text,cls||""]);if(a.length>120)a.shift();var pre=$("pre-"+k);if(!pre)return;var s=document.createElement("span");if(cls)s.className=cls;s.textContent=text+"\n";pre.appendChild(s);while(pre.childNodes.length>120)pre.removeChild(pre.firstChild);pre.scrollTop=pre.scrollHeight;}
+function upload(k,viaEN){
+  var d=diagnose(); S.dockTab=viaEN?"rx":k; S.enHint=false; // setelah tekan EN, hasilnya dilihat di Serial Monitor penerima
+  if(d.level==="rusak")S.damaged=true;
+  S.run[k]=true;if(k==="tx"){S.txHalted=false;S.counter=0;}
+  log(k,viaEN?"--- tombol EN ditekan, ESP32 dimulai ulang ---":"--- program diunggah, ESP32 dimulai ulang ---","dim");
+  log(k,k==="tx"?"LoRa Sender":"LoRa Receiver");
+  if(S.damaged){S.init[k]=false;log(k,"(modul tidak merespons: rusak karena tegangan salah)","err");}
+  else if(d.initOk){S.init[k]=true;log(k,"LoRa Initializing OK!","okl");}
+  else S.init[k]=false;
+  refresh();
+}
+function stopRun(k){if(S.run[k]){S.run[k]=false;log(k,"--- daya dimatikan ---","dim");}refresh();}
+function tick(){
+  ["tx","rx"].forEach(function(k){if(S.run[k]&&S.init[k]===false&&!S.damaged)log(k,".");});
+  if(!S.run.tx||S.init.tx!==true||S.txHalted)return;
+  if(!S.antenna){S.txHalted=true;log("tx","Dihentikan: antena belum terpasang. Mengirim tanpa antena bisa merusak pemancar.","err");refresh();return;}
+  var n=S.counter++;log("tx","Sending packet: "+n);ledT=0.25;
+  var onField=field.visible, d=diagnose();
+  if(!onField&&bench.visible)ring(antMid,0xe07a1f,7,0.35);
+  if(onField)ring(txTip(),0xe07a1f,8);
+  ["rx"].forEach(function(k){
+    if(!S.run[k]||S.init[k]!==true||!d.dio0)return;
+    var target=onField?fieldObj[k].position.clone().add(new THREE.Vector3(0,1.92,-0.18)):null;
+    // di meja kerja kedua papan berdekatan (BENCH_KM), jadi RSSI kuat seperti hasil tutorial; di lapangan pakai jarak slider
+    var r=(onField?meanRssi(distKm(),S.env):meanRssi(BENCH_KM,"terbuka"))+gauss()*4, ok=r>=SENS[S.tx.sf];
+    if(onField)packet(txTip(),target,ok);
+    if(ok)log(k,"Received packet 'hello "+n+"' with RSSI "+Math.round(r));
+  });
+}
+setInterval(tick,1000);
+
+/* =================== UI =================== */
+function curLesson(){var h=location.hash.replace("#","");return LESSONS.some(function(l){return l.id===h;})?h:"rfm";}
+function go(id){location.hash="#"+id;}
+function msg(k,a,b){return "<div class='msg "+k+"'><b>"+esc(a)+"</b>"+esc(b)+"</div>";}
+function seg(items,cur,attr){return "<div class='seg'>"+items.map(function(it){return "<button type='button' data-"+attr+"='"+it[0]+"' aria-pressed='"+(String(it[0])===String(cur))+"'>"+it[1]+"</button>";}).join("")+"</div>";}
+function navBtns(id){var i=LESSONS.findIndex(function(l){return l.id===id;});return "<div class='nav'>"+(i>0?"<button class='btn ghost' type='button' data-go='"+LESSONS[i-1].id+"'>Sebelumnya</button>":"<span></span>")+(i<LESSONS.length-1?"<button class='btn next' type='button' data-go='"+LESSONS[i+1].id+"'><small>Lanjut</small>"+esc(LESSONS[i+1].t)+"</button>":"")+"</div>";}
+
+/* ilustrasi kecil tiap pelajaran (SVG buatan sendiri, 72 x 66) */
+function rep(n,f){var s="";for(var i=0;i<n;i++)s+=f(i);return s;}
+var ART={
+ rfm:"<rect x='16' y='24' width='34' height='34' rx='3' fill='#2b8a4e'/>"+rep(8,function(i){return "<rect x='"+(17.5+i*4)+"' y='22.5' width='2.4' height='4' fill='#e2b65a'/><rect x='"+(17.5+i*4)+"' y='55.5' width='2.4' height='4' fill='#e2b65a'/>";})+"<rect x='21' y='29' width='24' height='24' rx='2' fill='#d5dae0'/><text x='33' y='43' font-size='6' font-weight='700' text-anchor='middle' fill='#39414d' font-family='Space Grotesk'>RFM95</text><path d='M19 24V5' stroke='#c77b3c' stroke-width='2.2' stroke-linecap='round'/><g fill='none' stroke='#e07a1f' stroke-width='2.2' stroke-linecap='round'><path d='M53 12a9 9 0 0 1 0 13'/><path d='M58 7a16 16 0 0 1 0 23'/></g>",
+ esp:"<rect x='6' y='17' width='60' height='32' rx='4' fill='#1d2129'/>"+rep(13,function(i){return "<rect x='"+(10+i*4)+"' y='14' width='2.4' height='5' fill='#e2b65a'/><rect x='"+(10+i*4)+"' y='47' width='2.4' height='5' fill='#e2b65a'/>";})+"<rect x='9' y='22' width='22' height='22' rx='2' fill='#d5dae0'/><path d='M14 31a6 6 0 0 1 8 0M16.5 34a2.5 2.5 0 0 1 3 0' stroke='#39414d' stroke-width='1.6' fill='none' stroke-linecap='round'/><rect x='60' y='28' width='8' height='10' rx='1.5' fill='#aab1bb'/><rect x='44' y='27' width='8' height='8' fill='#111'/><rect x='48' y='39' width='3' height='2' fill='#4f8dff'/>",
+ rangkai:"<rect x='8' y='44' width='20' height='8' rx='2' fill='#1a1c21'/><rect x='44' y='14' width='20' height='8' rx='2' fill='#1a1c21'/><g fill='none' stroke-width='3' stroke-linecap='round'><path d='M12 44C12 20 48 46 48 22' stroke='#f0b429'/><path d='M18 44C18 26 54 50 54 22' stroke='#2fa35a'/><path d='M24 44C24 32 60 54 60 22' stroke='#2f72d0'/></g><g fill='#18191d'><rect x='9.5' y='37' width='5' height='8' rx='1'/><rect x='15.5' y='37' width='5' height='8' rx='1'/><rect x='21.5' y='37' width='5' height='8' rx='1'/><rect x='45.5' y='21' width='5' height='8' rx='1'/><rect x='51.5' y='21' width='5' height='8' rx='1'/><rect x='57.5' y='21' width='5' height='8' rx='1'/></g>",
+ program:"<rect x='7' y='10' width='50' height='38' rx='5' fill='#101828'/><circle cx='13' cy='16' r='1.6' fill='#ff6b6b'/><circle cx='18' cy='16' r='1.6' fill='#f5c56b'/><circle cx='23' cy='16' r='1.6' fill='#4ade80'/><text x='32' y='37' font-size='13' font-weight='700' text-anchor='middle' fill='#ffb86b' font-family='IBM Plex Mono'>&lt;/&gt;</text><circle cx='56' cy='48' r='11' fill='#e07a1f'/><path d='M56 54v-11M51 47l5-5 5 5' stroke='#fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/>",
+ jarak:"<g stroke='#3a3f48' stroke-width='2' fill='none'><path d='M8 10l16 8M8 18l16-8'/></g><rect x='12' y='11' width='8' height='6' rx='1.5' fill='#2b2f36'/><g fill='none' stroke='#9aa3b5' stroke-width='1.6'><ellipse cx='7' cy='9' rx='5' ry='1.4'/><ellipse cx='25' cy='9' rx='5' ry='1.4'/><ellipse cx='7' cy='19' rx='5' ry='1.4'/><ellipse cx='25' cy='19' rx='5' ry='1.4'/></g><path d='M16 22L54 46' stroke='#2bd47a' stroke-width='2' stroke-dasharray='3 4'/><circle cx='36' cy='34' r='3.4' fill='#2bd47a'/><rect x='50' y='44' width='14' height='16' rx='2' fill='#2f72d0'/><path d='M57 44V34' stroke='#c77b3c' stroke-width='2'/><path d='M4 62h64' stroke='#7fa56f' stroke-width='3' stroke-linecap='round'/>"
+};
+function renderLessons(){
+  var cur=curLesson();
+  $("lessonList").innerHTML=LESSONS.map(function(l,i){var done=lessonDone(l.id);
+    return "<li><a href='#"+l.id+"' class='"+(done?"done":"")+"'"+(l.id===cur?" aria-current='page'":"")+"><span class='art' aria-hidden='true'><svg width='62' height='57' viewBox='0 0 72 66'>"+ART[l.id]+"</svg></span><span class='tt'><small>Pelajaran "+(i+1)+"</small>"+esc(l.t)+"</span><span class='ck' aria-label='"+(done?"selesai":"belum selesai")+"'>"+(done?"✓":"")+"</span></a></li>";}).join("");
+  var n=LESSONS.filter(function(l){return lessonDone(l.id);}).length;
+  $("progress").textContent=n+"/"+LESSONS.length; $("progBar").style.width=(n/LESSONS.length*100)+"%";
+  // geser daftar (bukan halaman) agar kartu pelajaran aktif terlihat
+  var a=document.querySelector("#lessonList a[aria-current]"), ul=$("lessonList"); if(a&&renderLessons.last!==cur){renderLessons.last=cur;ul.scrollLeft=Math.max(0,a.parentNode.offsetLeft-ul.offsetLeft-12);}
+}
+function lessonDone(id){
+  if(id==="rfm"||id==="esp")return !!S.visited[id];
+  if(id==="rangkai")return circuitReady();
+  if(id==="program")return S.init.tx===true&&S.init.rx===true&&S.run.tx&&S.run.rx&&!S.txHalted;
+  if(id==="jarak")return !!S.visited.jarakMoved;
+  return false;
+}
+
+var COMP={
+ rfm:{ringkas:"<p>RFM95 adalah modul radio LoRa buatan HopeRF dengan chip Semtech SX1276 di dalamnya. Modul ini yang memancarkan dan menangkap sinyal; ESP32 hanya memberi perintah.</p><p class='muted'>Ukurannya kecil, sekitar 16 × 16 mm, dengan 16 pin di dua sisi. Jarak antar pin hanya 2 mm, jadi pin header perlu disolder agar bisa dirakit.</p>",
+      pin:"<table class='t'><tr><th>Pin</th><th>Fungsi</th></tr><tr><td class='mono'>ANA</td><td>Antena</td></tr><tr><td class='mono'>3.3V, GND</td><td>Daya</td></tr><tr><td class='mono'>SCK, MISO, MOSI</td><td>Jalur data SPI</td></tr><tr><td class='mono'>NSS</td><td>Memilih modul saat ESP32 berbicara</td></tr><tr><td class='mono'>RESET</td><td>Memulai ulang modul</td></tr><tr><td class='mono'>DIO0</td><td>Memberi tanda, misalnya ada pesan masuk</td></tr><tr><td class='mono'>DIO1–DIO5</td><td>Tidak dipakai di tutorial ini</td></tr></table>",
+      spek:"<table class='t'><tr><td>Chip</td><td>Semtech SX1276</td></tr><tr><td>Frekuensi</td><td>915 MHz, bisa disetel ke 920–923 MHz</td></tr><tr><td>Tegangan kerja</td><td>3,3 V</td></tr><tr><td>Daya pancar</td><td>sampai +20 dBm</td></tr><tr><td>Sensitivitas</td><td>−123 dBm (SF7) sampai −137 dBm (SF12), BW 125 kHz</td></tr><tr><td>Antarmuka</td><td>SPI</td></tr></table>"},
+ esp:{ringkas:"<p>ESP32 DevKit V1 adalah papan mikrokontroler yang menjadi “otak”: menjalankan program, mengatur modul LoRa lewat jalur SPI, dan menampilkan hasil ke Serial Monitor lewat kabel USB.</p><p class='muted'>Papan ini bekerja di 3,3 V, sama dengan RFM95, jadi keduanya bisa disambung langsung tanpa pengubah tegangan.</p>",
+      pin:"<table class='t'><tr><th>Pin</th><th>Dipakai untuk</th></tr><tr><td class='mono'>3V3, GND</td><td>Daya untuk modul</td></tr><tr><td class='mono'>D18, D19, D23</td><td>SCK, MISO, MOSI (GPIO 18, 19, 23)</td></tr><tr><td class='mono'>D5</td><td>NSS (GPIO 5)</td></tr><tr><td class='mono'>D14</td><td>RESET (GPIO 14)</td></tr><tr><td class='mono'>D2</td><td>DIO0 (GPIO 2)</td></tr><tr><td class='mono'>VIN</td><td>Sekitar 5 V dari USB. Jangan ke modul LoRa</td></tr></table>",
+      spek:"<table class='t'><tr><td>Chip</td><td>ESP32-WROOM-32</td></tr><tr><td>Tegangan logika</td><td>3,3 V</td></tr><tr><td>Koneksi</td><td>Wi-Fi dan Bluetooth bawaan</td></tr><tr><td>Pin</td><td>30 pin (versi yang umum)</td></tr><tr><td>Pemrograman</td><td>USB micro, lewat Arduino IDE</td></tr></table>"}
+};
+
+function codeHtml(side){
+  var c=S[side], A=function(s){return "<span class='hl'>"+esc(s)+"</span>";}, C=function(s){return "<span class='cm'>"+esc(s)+"</span>";};
+  var head=esc("#include <SPI.h>\n#include <LoRa.h>\n\n#define ss 5\n#define rst 14\n#define dio0 2\n");
+  // sama dengan lampiran slide 19–20, ditambah setSpreadingFactor sesuai slide 11
+  var setup=esc("void setup() {\n  Serial.begin(115200);\n  while (!Serial);\n  Serial.println(\""+(side==="tx"?"LoRa Sender":"LoRa Receiver")+"\");\n  LoRa.setPins(ss, rst, dio0);\n  while (!LoRa.begin(")+A(c.freq+"E6")+esc(")) {\n    Serial.println(\".\");\n    delay(500);\n  }\n  LoRa.setSpreadingFactor(")+A(String(c.sf))+esc(");\n  LoRa.setSyncWord(")+A(c.sync)+esc(");\n  Serial.println(\"LoRa Initializing OK!\");\n}\n\n");
+  if(side==="tx") return head+esc("int counter = 0;\n\n")+setup+esc("void loop() {\n  Serial.print(\"Sending packet: \");\n  Serial.println(counter);\n  LoRa.beginPacket();\n  LoRa.print(\"hello \");\n  LoRa.print(counter);\n  LoRa.endPacket();\n  counter++;\n  delay(1000); ")+C("// tutorial: 10000")+esc("\n}");
+  return head+"\n"+setup+esc("void loop() {\n  int packetSize = LoRa.parsePacket();\n  if (packetSize) {\n    Serial.print(\"Received packet '\");\n    while (LoRa.available()) {\n      String LoRaData = LoRa.readString();\n      Serial.print(LoRaData);\n    }\n    Serial.print(\"' with RSSI \");\n    Serial.println(LoRa.packetRssi());\n  }\n}");
+}
+
+function renderContent(){
+  var id=curLesson(), h="";
+  if(id==="rfm"||id==="esp"){
+    S.visited[id]=true;
+    var C=COMP[id];
+    h+="<h2>"+(id==="rfm"?"Modul LoRa RFM95":"ESP32 DevKit V1")+"</h2>";
+    h+="<div class='tabs' role='tablist'>"+[["ringkas","Ringkasan"],["pin","Pin"],["spek","Spesifikasi"]].map(function(t){return "<button role='tab' type='button' data-tab='"+t[0]+"' aria-selected='"+(S.compTab===t[0])+"'>"+t[1]+"</button>";}).join("")+"</div>";
+    h+=C[S.compTab];
+    h+="<p class='muted' style='margin-top:10px'>Arahkan kursor ke pin di papan 3D (atau ketuk di HP) untuk melihat namanya.</p>";
+  } else if(id==="rangkai"){
+    var d=diagnose();
+    var ns=nextStep(), done=stepsDone();
+    h+="<h2>Rangkai kabel</h2><p>Pilih cara merangkai:</p><div class='ways'>";
+    h+="<div class='way'><b>Manual</b><span>Klik pin di RFM95, lalu klik pin tujuan di ESP32. Klik kabel untuk melepasnya.</span></div>";
+    h+="<div class='way'><b>Otomatis, langkah demi langkah</b><span>Setiap klik memasang satu bagian beserta penjelasannya.</span><div class='row'>"+
+      (ns?"<button class='btn accent' type='button' id='stepW'>Pasang langkah berikutnya ("+(done+1)+"/"+STEPS+")</button>":"<span class='y'><b>Semua langkah selesai</b></span>")+
+      "<button class='btn ghost' type='button' id='autoW'>Pasang semua sekaligus</button></div></div></div>";
+    if(S.lastStep){var ls=S.lastStep, nd=NEED.filter(function(n){return n[0]===ls;})[0];
+      h+=msg("info","Langkah "+done+" dari "+STEPS+": "+(ls==="ANA"?"antena kawat 81,9 mm ke pin ANA":ls+" → "+nd[1]+(/^D\d+$/.test(nd[1])?" (GPIO "+nd[1].slice(1)+")":"")),STEP_INFO[ls]+" Bagian yang baru dipasang disorot oranye di papan.");}
+    h+="<label class='check'><input type='checkbox' id='antChk'"+(S.antenna?" checked":"")+"><span><b>Solder antena kawat 81,9 mm ke pin ANA</b></span></label>";
+    h+="<div class='row'><button class='btn ghost' type='button' id='clearW'>Lepas semua</button></div>";
+    if(S.damaged)h+=msg("bad","Modul sudah rusak","Pernah dinyalakan dengan sambungan daya yang salah. Klik “Mulai ulang” di bawah untuk memakai modul baru.");
+    if(circuitReady())h+=msg("ok","Rangkaian siap","Semua kabel dan antena sudah benar. Lanjut unggah program.");
+    else if(!S.lastStep||d.level==="rusak")d.items.forEach(function(i){h+=msg(i[0],i[1],i[2]);}); // saat langkah otomatis, sisa langkah terlihat di tabel, bukan sebagai pesan merah
+    h+="<table class='t' style='margin-top:10px'><tr><th>RFM95</th><th>ESP32</th><th>Jalur</th><th></th></tr>"+NEED.map(function(n){var ok=wiredTo(n[0]).indexOf(n[1])>=0;return "<tr><td class='mono'>"+n[0]+"</td><td class='mono'>"+n[1]+(/^D\d+$/.test(n[1])?" <span class='gp'>GPIO "+n[1].slice(1)+"</span>":"")+"</td><td>"+n[2]+"</td><td class='st "+(ok?"y":"n")+"'>"+(ok?"✓":"–")+"</td></tr>";}).join("")+"</table>";
+    h+="<p class='muted' style='margin:8px 0 0;font-size:.82rem'>Di papan tertulis D18, di slide dan kode disebut GPIO 18. Keduanya pin yang sama.</p>";
+    h+="<div class='row' style='margin-top:10px'><button class='btn ghost' type='button' id='resetAll'>Mulai ulang simulasi</button></div>";
+  } else if(id==="program"){
+    h+="<h2>Unggah program</h2><ol class='steps'><li>Unggah kode pengirim ke ESP32 pertama dan kode penerima ke ESP32 kedua.</li><li>Buka Serial Monitor penerima di bawah (115200 baud).</li><li>Klik “Mulai ulang pengirim (tombol EN)”. Pesan dan RSSI akan muncul di penerima.</li></ol>";
+    h+="<div class='tabs' role='tablist'><button role='tab' type='button' data-code='tx' aria-selected='"+(S.codeSide==="tx")+"'>Kode pengirim</button><button role='tab' type='button' data-code='rx' aria-selected='"+(S.codeSide==="rx")+"'>Kode penerima</button></div>";
+    h+="<div class='code'>"+codeHtml(S.codeSide)+"</div>";
+    // tombol dalam grid 2 kolom: kiri pengirim, kanan penerima; tombol EN selebar panel
+    h+="<div class='bgrid'><span class='bh'>Pengirim</span><span class='bh'>Penerima</span>"+
+      "<button class='btn accent' type='button' id='upTx' aria-label='Unggah ke pengirim'>Unggah program</button><button class='btn accent' type='button' id='upRx' aria-label='Unggah ke penerima'>Unggah program</button>"+
+      "<button class='btn span2' type='button' id='enTx'>Mulai ulang pengirim (tombol EN)</button>"+
+      "<button class='btn ghost' type='button' id='stTx' aria-label='Matikan pengirim'>Matikan</button><button class='btn ghost' type='button' id='stRx' aria-label='Matikan penerima'>Matikan</button></div>";
+    if(S.enHint)h+=msg("info","Pengirim belum berisi program","Unggah kode pengirim dulu, lalu tekan EN.");
+    var dd=diagnose();
+    if(S.damaged)h+=msg("bad","Modul rusak","Kembali ke pelajaran 3 dan mulai ulang simulasi.");
+    else if(!dd.initOk)h+=msg("warn","Rangkaian belum benar","Program tetap bisa diunggah, tapi modul tidak akan terdeteksi. Perhatikan Serial Monitor.");
+    else if(!S.antenna)h+=msg("warn","Antena belum terpasang","Pengirim akan berhenti sebelum memancar.");
+    h+="<p class='muted' style='margin-top:10px'>Kedua papan berdekatan di meja, jadi RSSI kuat, sekitar −30 dBm. Makin mendekati nol, makin kuat. Bagian berwarna oranye di kode adalah pengaturan frekuensi, SF, dan kode jaringan; nilainya harus sama di pengirim dan penerima.</p>";
+  } else if(id==="jarak"){
+    var dk=distKm(),sf=S.tx.sf,r=meanRssi(dk,S.env),m=r-SENS[sf],p=phi(m/4)*100,rk=rangeKm(sf,S.env),cls=p>=90?"good":(p>=50?"mid":"low");
+    var ready=linkReady();
+    h+="<h2>Uji jarak dan SF</h2><p>Penerima diam di satu titik. Geser jarak untuk membawa pengirim menjauh (di mode udara, pengirimnya drone), lalu lihat pesan yang terbang di lapangan. Hijau berarti sampai, merah berarti hilang.</p>";
+    if(!ready)h+=msg("info","Pengirim dan penerima belum siap","Unggah program di pelajaran 4 dengan rangkaian yang benar, atau siapkan otomatis.")+"<div class='row'><button class='btn accent' type='button' id='quickRun'>Siapkan dan jalankan otomatis</button></div>";
+    h+="<div class='ctrl'><span>Jarak: "+fmtD(dk)+"</span><input type='range' id='dist' min='0' max='1000' step='any' value='"+S.distV+"' aria-label='Jarak pengirim dari penerima'>";
+    // jarak cepat: titik uji seperti di slide 13 (100 m, 250 m, 500 m, …)
+    h+="<div class='chips' role='group' aria-label='Jarak cepat'>"+QUICK_KM.map(function(k){return "<button type='button' data-km='"+k+"' aria-pressed='"+(Math.abs(dk-k)<1e-6)+"'>"+(k<1?k*1000+" m":k+" km")+"</button>";}).join("")+"</div></div>";
+    h+="<div class='ctrl'><span>Spreading Factor</span>"+seg([[7,"SF7"],[9,"SF9"],[12,"SF12"]],sf,"sf")+"<small class='muted'>SF ibarat kecepatan bicara: makin lambat, makin jauh terdengar, tapi data yang terkirim makin sedikit.</small></div>";
+    h+="<div class='ctrl'><span>Lingkungan</span>"+seg([["kota","Kota"],["terbuka","Terbuka"],["udara","Udara"]],S.env,"env")+"</div>";
+    h+="<div class='readouts'>"+ro(cls,(p>=99.5?">99":p<0.5?"<1":Math.round(p))+"%","pesan diperkirakan sampai")+ro(cls,num(r,0)+" dBm","RSSI rata-rata, batas "+num(SENS[sf],0)+" dBm")+ro("",fmtD(rk),"jangkauan perkiraan, "+ENVN[S.env])+ro("","~"+num(kbps(sf),1)+" kbps","kecepatan data")+ro("",Math.round(toaMs(sf,8))+" ms","waktu di udara per pesan")+"</div>";
+    h+="<h3 class='sub'>Uji 100 pesan</h3><p class='muted' style='font-size:.85rem'>Seperti rencana uji di lapangan: penerima diam, pengirim di titik ini mengirim 100 pesan, lalu hasilnya dicatat.</p>";
+    // uji hanya bisa saat pengirim dan penerima benar-benar berjalan, sama seperti pesan di Serial Monitor
+    h+=ready?"<button class='btn accent' type='button' id='t100'>Kirim 100 pesan di titik ini</button>":"<p class='muted' style='font-size:.85rem'><b>Jalankan pengirim dan penerima dulu</b> (tombol di atas) untuk mulai uji.</p>";
+    if(S.tests.length)h+="<div class='tw'><table class='t sm'><tr><th>Jarak</th><th>Lingkungan</th><th>SF</th><th>Sampai</th><th>RSSI</th><th>SNR</th></tr>"+S.tests.map(function(t){return "<tr><td>"+fmtD(t.d)+"</td><td>"+ENVN[t.env]+"</td><td>SF"+t.sf+"</td><td><b class='"+(t.got>=90?"y":t.got<50?"n":"")+"'>"+t.got+"</b>/100</td><td>"+(t.rssi===null?"–":num(t.rssi,0))+"</td><td>"+(t.snr===null?"–":num(t.snr,1))+"</td></tr>";}).join("")+"</table></div>"+
+      "<p class='muted' style='margin-top:6px;font-size:.8rem'>RSSI (dBm): seperti bar sinyal di HP. SNR (dB): seberapa jernih sinyal dibanding bising, bisa negatif karena LoRa tetap terbaca di bawah bising. Paket hilang = 100 dikurangi yang sampai.</p>";
+    h+="<p class='muted' style='margin-top:10px;font-size:.82rem'>Model estimasi: 14 dBm, antena 2 dBi, rugi kabel 1 dB per sisi, 915 MHz. Kondisi nyata bisa berbeda sekitar ±50%.</p>";
+  }
+  h+=navBtns(id);
+  $("content").innerHTML=h;
+  bindContent();
+}
+function ro(c,v,l){return "<div class='ro "+c+"'><div class='v'>"+esc(v)+"</div><div class='l'>"+esc(l)+"</div></div>";}
+function bindContent(){
+  var q=function(s){return $("content").querySelectorAll(s);};
+  q("[data-go]").forEach(function(b){b.addEventListener("click",function(){go(b.dataset.go);});});
+  q("[data-tab]").forEach(function(b){b.addEventListener("click",function(){S.compTab=b.dataset.tab;renderContent();});});
+  q("[data-code]").forEach(function(b){b.addEventListener("click",function(){S.codeSide=b.dataset.code;renderContent();});});
+  q("[data-sf]").forEach(function(b){b.addEventListener("click",function(){S.tx.sf=S.rx.sf=Number(b.dataset.sf);S.visited.jarakMoved=true;refresh();});});
+  q("[data-km]").forEach(function(b){b.addEventListener("click",function(){S.distV=kmToV(Number(b.dataset.km));S.visited.jarakMoved=true;layoutField();refresh();});});
+  q("[data-env]").forEach(function(b){b.addEventListener("click",function(){S.env=b.dataset.env;S.visited.jarakMoved=true;refresh();});});
+  var on=function(id,fn,ev){var e=$(id);if(e)e.addEventListener(ev||"click",fn);};
+  on("antChk",function(e){S.antenna=e.target.checked;S.lastStep=null;refresh();},"change");
+  on("autoW",function(){wireAll();S.lastStep=null;refresh();});
+  on("stepW",function(){var s=nextStep();if(!s)return;if(s==="ANA")S.antenna=true;else placeWire(s);S.lastStep=s;S.sel=null;refresh();});
+  on("clearW",function(){S.wires={};S.sel=null;S.lastStep=null;refresh();});
+  on("resetAll",function(){var keep=S.visited;S=fresh();S.visited=keep;$("dock").innerHTML="";refresh();});
+  on("upTx",function(){upload("tx");}); on("upRx",function(){upload("rx");});
+  on("stTx",function(){stopRun("tx");}); on("stRx",function(){stopRun("rx");});
+  on("enTx",function(){if(S.run.tx){S.enHint=false;upload("tx",true);}else{S.enHint=true;renderContent();}});
+  on("t100",function(){test100();S.visited.jarakMoved=true;refresh();});
+  on("dist",function(e){S.distV=Number(e.target.value);S.visited.jarakMoved=true;layoutField();var lab=e.target.previousElementSibling;lab.textContent="Jarak: "+fmtD(distKm());clearTimeout(on.t);on.t=setTimeout(refresh,250);},"input");
+  on("quickRun",function(){
+    if(!circuitReady()){wireAll();S.damaged=false;}
+    upload("tx");upload("rx");});
+}
+
+/* Serial Monitor: satu tab per ESP32, log tetap ditulis ke semua tab */
+function renderDock(){
+  var box=$("dock"),want=[["tx","Pengirim"],["rx","Penerima"]];
+  if(!want.some(function(w){return w[0]===S.dockTab;}))S.dockTab="tx";
+  var ids=Array.prototype.map.call(box.querySelectorAll(".dtabs button"),function(c){return c.dataset.k;}).join(",");
+  if(ids!==want.map(function(w){return w[0];}).join(",")){
+    box.innerHTML="<div class='dbar'><div class='dtabs' role='tablist' aria-label='Serial Monitor'>"+want.map(function(w){return "<button type='button' role='tab' data-k='"+w[0]+"' id='dt-"+w[0]+"' aria-controls='pre-"+w[0]+"'><i></i>"+w[1]+"</button>";}).join("")+"</div></div><div class='dst' id='dst'></div>"+want.map(function(w){return "<pre id='pre-"+w[0]+"' role='tabpanel' aria-labelledby='dt-"+w[0]+"'></pre>";}).join("");
+    want.forEach(function(w){var pre=$("pre-"+w[0]);S.logs[w[0]].forEach(function(l){var s=document.createElement("span");if(l[1])s.className=l[1];s.textContent=l[0]+"\n";pre.appendChild(s);});});
+    box.querySelectorAll(".dtabs button").forEach(function(b){b.addEventListener("click",function(){S.dockTab=b.dataset.k;renderDock();});});
+  }
+  want.forEach(function(w){var k=w[0],c="",t="Mati",on=k===S.dockTab;if(S.run[k]){if(k==="tx"&&S.txHalted){c="fail";t="Dihentikan";}else if(S.init[k]===false){c="fail";t="Gagal mengenali modul";}else{c="run";t="Berjalan, 115200 baud";}}
+    var b=$("dt-"+k),pre=$("pre-"+k);b.setAttribute("aria-selected",on);b.firstChild.className=c;
+    if(on){$("dst").textContent="Serial Monitor · "+w[1]+": "+t;if(!pre.classList.contains("on")){pre.classList.add("on");pre.scrollTop=pre.scrollHeight;}}else pre.classList.remove("on");});
+}
+
+/* =================== KARTU KETERANGAN =================== */
+var IC={
+ chip:"<rect x='6' y='6' width='12' height='12' rx='2'/><path d='M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'/>",
+ radio:"<rect x='5' y='5' width='14' height='14' rx='2'/><path d='M9 12a3 3 0 0 1 6 0M2 9h3M2 15h3M19 9h3M19 15h3'/>",
+ ant:"<path d='M12 9v13M8.5 5.5a5 5 0 0 1 7 0M5.5 2.5a9.5 9.5 0 0 1 13 0'/>",
+ usb:"<rect x='3' y='8' width='18' height='8' rx='4'/><path d='M8 12h8'/>",
+ pins:"<path d='M5 4v16M10 4v16M15 4v16M20 4v16'/><path d='M3 14h19'/>",
+ bolt:"<path d='M13 2L5 13h6l-1 9 8-11h-6z'/>",
+ led:"<path d='M9 18h6M10 21h4M12 3a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9z'/>",
+ btn:"<rect x='4' y='7' width='16' height='10' rx='2'/><circle cx='12' cy='12' r='2.5'/>",
+ board:"<rect x='3' y='5' width='18' height='14' rx='2'/><path d='M7 9h.01M11 9h.01M15 9h.01M7 13h.01M11 13h.01M15 13h.01'/>",
+ spi:"<path d='M3 12h4l2-5 4 10 2-5h6'/>"
+};
+var ANCH={}, spiOn=false;
+// [posisi kartu, titik di papan, judul, isi, ikon, warna, syarat tampil]
+var CALLS={
+ rfm:[["s-tl","strip","Stripboard","Papan berlubang dengan jalur tembaga di bawahnya. ESP32 dan modul dirakit di sini.","board","#b7791f"],
+      ["s-tr","rfmCan","Modul RFM95W","Di dalam tutup logam ada chip SX1276: pemancar dan penerima LoRa.","radio","#2fa35a"],
+      ["s-bl","hdrB","Pin header 2,54 mm","Tempat kabel jumper dipasang menuju ESP32.","pins","#2f72d0"],
+      ["s-br","ana","Pin ANA","Tempat antena kawat 81,9 mm disolder.","ant","#e07a1f"]],
+ esp:[["s-tl","espCan","ESP32-WROOM-32","Otak papan: menjalankan program dan memberi perintah ke modul LoRa.","chip","#2f72d0"],
+      ["s-tr","pin3v3","3V3 dan VIN","3V3 untuk modul LoRa. VIN membawa sekitar 5 V, jangan ke modul.","bolt","#d6372b"],
+      ["s-ml","btn","Tombol EN dan BOOT","EN memulai ulang papan. BOOT kadang perlu ditahan saat mengunggah.","btn","#8a56d6"],
+      ["s-bl","usb","Port micro-USB","Memberi daya dan mengunggah program dari laptop.","usb","#1f9d8f"],
+      ["s-br","led","LED biru (D2)","Di simulasi ini berkedip setiap pesan dikirim.","led","#2f72d0"]],
+ rangkai:[["s-tl","espRight","Pin ESP32","D18, D19, D23, D5, D2, dan 3V3 ada di sisi ini.","pins","#2f72d0"],
+      ["s-tr","hdrA","Baris pin ANA","3.3V, GND, dan DIO0 ada di baris ini.","pins","#e07a1f"],
+      ["s-br","hdrB","Baris pin SPI","SCK, MISO, MOSI, NSS, dan RESET. Klik pin, lalu klik pin tujuan di ESP32.","pins","#2fa35a"]],
+ program:[["s-tl","spi","Jalur SPI","SCK, MISO, dan MOSI membawa perintah dan data.","spi","#8a56d6",function(){return spiOn;}],
+      ["s-tr","antMid","Antena kawat","Sinyal LoRa dipancarkan dari sini.","ant","#e07a1f",function(){return S.antenna;}],
+      ["s-bl","usb","Port micro-USB","Kabel dari laptop dicolok di sini: memberi daya dan mengunggah program.","usb","#1f9d8f"],
+      ["s-br","led","LED biru (D2)","Berkedip setiap pengirim memancarkan pesan.","led","#2f72d0"]]
+};
+var callEls=[], NS="http://www.w3.org/2000/svg";
+function renderCallouts(){
+  var list=(CALLS[curLesson()]||[]).filter(function(c){return !c[6]||c[6]();}), sig=curLesson()+list.map(function(c){return c[1];}).join();
+  if(renderCallouts.sig===sig)return; renderCallouts.sig=sig;
+  var box=$("callouts"),svg=$("leaders"); box.innerHTML=""; svg.innerHTML=""; callEls=[];
+  list.forEach(function(c){
+    var el=document.createElement("div"); el.className="co "+c[0]; el.style.setProperty("--c",c[5]); el.title=c[3];
+    el.innerHTML="<div class='ic'><svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"+IC[c[4]]+"</svg></div><div><h3>"+esc(c[2])+"</h3><p>"+esc(c[3])+"</p></div>";
+    box.appendChild(el);
+    var mk=function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e;};
+    callEls.push({el:el,obj:ANCH[c[1]],path:mk("path",{fill:"none",stroke:c[5],"stroke-width":1.6,"stroke-dasharray":"5 5"}),a:mk("circle",{r:6,fill:c[5],stroke:"var(--panel-solid)","stroke-width":2.5}),s:mk("circle",{r:3.5,fill:c[5]})});
+  });
+}
+var _v=new THREE.Vector3();
+function drawLeaders(){
+  if(!callEls.length)return;
+  var cr=renderer.domElement.getBoundingClientRect(), sr=$("leaders").getBoundingClientRect();
+  callEls.forEach(function(c){
+    c.obj.getWorldPosition(_v).project(camera);
+    var x=cr.left+(_v.x+1)/2*cr.width-sr.left, y=cr.top+(1-_v.y)/2*cr.height-sr.top, r=c.el.getBoundingClientRect();
+    var L=r.left-sr.left,T=r.top-sr.top,cx=L+r.width/2,cy=T+r.height/2;
+    var cand=[[L,cy,-1,0],[L+r.width,cy,1,0],[cx,T+r.height,0,1],[cx,T,0,-1]];
+    var s=cand.reduce(function(b,p){return Math.hypot(p[0]-x,p[1]-y)<Math.hypot(b[0]-x,b[1]-y)?p:b;});
+    var show=_v.z<1&&x>=0&&y>=0&&x<=sr.width&&y<=sr.height;
+    c.path.setAttribute("d","M"+s[0]+" "+s[1]+"L"+(s[0]+s[2]*20)+" "+(s[1]+s[3]*20)+"L"+x+" "+y);
+    c.a.setAttribute("cx",x);c.a.setAttribute("cy",y);c.s.setAttribute("cx",s[0]);c.s.setAttribute("cy",s[1]);
+    [c.path,c.a,c.s].forEach(function(e){e.style.display=show?"":"none";});
+  });
+}
+
+/* tema: otomatis, terang, gelap (disimpan di browser bila bisa) */
+var THEMES=["auto","light","dark"], THEME_LABEL={auto:"Otomatis",light:"Terang",dark:"Gelap"}, theme="auto";
+try{theme=localStorage.getItem("tema")||"auto";}catch(e){}
+function applyTheme(){if(theme==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;$("themeBtn").textContent="Tema: "+THEME_LABEL[theme];if(bench)themeBench();}
+$("themeBtn").addEventListener("click",function(){theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStorage.setItem("tema",theme);}catch(e){}applyTheme();});
+
+function applyScene(){
+  var id=curLesson(), onField=id==="jarak";
+  bench.visible=!onField; field.visible=onField; scene.fog=onField?null:benchFog;
+  rings.concat(packets).forEach(function(r){scene.remove(r.m);r.m.geometry.dispose();}); rings.length=0; packets.length=0; // efek adegan lama jangan terbawa
+  if(onField){layoutField();var air=S.env==="udara";setCam(new THREE.Vector3(0.2,air?1.6:0.4,-0.6),air?62:58,0.12,air?0.98:0.92);}
+  else if(id==="rfm")setCam(RFM_POS.clone().add(new THREE.Vector3(0,0.6,0)),28,0.6,0.85);
+  else if(id==="esp")setCam(ESP_POS.clone().add(new THREE.Vector3(0,0.4,0.3)),30,0.4,0.8);
+  else if(id==="rangkai")setCam(new THREE.Vector3(0.4,0.9,0.3),37,0.25,0.72);
+  else setCam(new THREE.Vector3(0.5,2.6,0.2),34,0.72,0.98);
+}
+function refresh(){drawWires();renderLessons();renderContent();renderDock();renderCallouts();if(field.visible)layoutField();}
+window.addEventListener("hashchange",function(){S.sel=null;$("tip").style.display="none";applyScene();refresh();});
+
+function start(){window.__ok=true; applyTheme(); init3D(); applyScene(); refresh();}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(start);else start();
+})();
+</script>
+</body>
+</html>

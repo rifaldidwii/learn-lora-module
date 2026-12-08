@@ -325,7 +325,7 @@ function init3D(){
   camera=new THREE.PerspectiveCamera(24,1,0.05,300);
   scene.add(new THREE.HemisphereLight(0xffffff,0x8a94a8,0.8));
   var sun=new THREE.DirectionalLight(0xffffff,2.3); sun.position.set(-7,14,9); sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=14; sun.shadow.camera.bottom=-14; sun.shadow.camera.far=60; sun.shadow.bias=-0.0003; sun.shadow.normalBias=0.02;
+  sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-22; sun.shadow.camera.right=22; sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22; sun.shadow.camera.far=60; sun.shadow.bias=-0.0003; sun.shadow.normalBias=0.02;
   scene.add(sun);
   buildBench(); buildField();
   resize(); window.addEventListener("resize",resize); watchDpr();
@@ -342,6 +342,8 @@ function resize(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setPixel
 /* ---------- bench (1 satuan = 1 cm, ukuran sesuai benda asli) ---------- */
 // satu stripboard per set (sesuai slide): ESP32 dan RFM95 dirakit di atasnya; SB_TOP = permukaan atas stripboard
 var PITCH=0.254, SB_TOP=0.28, ESP_POS=new THREE.Vector3(-2.5,SB_TOP,0), RFM_POS=new THREE.Vector3(3.4,0,0.2), antMid=new THREE.Vector3(), pwrLed;
+// dua set sesuai slide (pengirim dan penerima, dirangkai sama): set A bisa diklik; set B salinan di kanan, hanya tampil di Step 4
+var SET_B_X=12, curSet, setA, setB, wiresB, usbB, rxParts={}, antMidB=new THREE.Vector3(), setLabels=[], buildingRx=false, ledT2=0;
 var gold, silver, plastic, solder, dupontMat, shadowMat, benchGrid, benchFog, selRing, hlRings=[], wireMats={}, hitMat=new THREE.MeshBasicMaterial({visible:false});
 function M(c,r,m,o){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r==null?0.6:r,metalness:m||0},o||{}));}
 function rbox(w,h,d,r,m){return new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,Math.min(r,Math.min(w,h,d)/2-0.001)),m);}
@@ -353,13 +355,14 @@ function legs(list,y0,y1){var im=new THREE.InstancedMesh(new THREE.BoxGeometry(0
 function addPin(g,side,key,name,x,y,z){
   var vis=at(bx(0.064,0.6,0.064,gold.clone()),x,y+0.3,z); g.add(vis);
   var hit=at(new THREE.Mesh(new THREE.BoxGeometry(0.24,0.9,0.24),new THREE.MeshBasicMaterial({visible:false})),x,y+0.35,z);
+  if(buildingRx)return; // set penerima hanya tampilan, tidak bisa diklik
   hit.userData={side:side,key:key,name:name,vis:vis,top:new THREE.Vector3(x,y,z).add(g.position)}; g.add(hit); pins.push(hit);
 }
 function themeBench(){
   var cs=getComputedStyle(document.documentElement), g=cs.getPropertyValue("--grid").trim()||"#b9c5d4";
   if(benchGrid){bench.remove(benchGrid);benchGrid.geometry.dispose();benchGrid.material.dispose();}
   benchGrid=new THREE.GridHelper(60,60,g,g); benchGrid.material.transparent=true; benchGrid.material.opacity=0.7; benchGrid.position.y=0.002; bench.add(benchGrid);
-  benchFog=new THREE.Fog(cs.getPropertyValue("--bg2").trim()||"#c9d5e3",50,95); if(bench.visible)scene.fog=benchFog;
+  benchFog=new THREE.Fog(cs.getPropertyValue("--bg2").trim()||"#c9d5e3",75,140); if(bench.visible)scene.fog=benchFog;
   shadowMat.opacity=parseFloat(cs.getPropertyValue("--shadow"))||0.2;
 }
 function buildBench(){
@@ -368,8 +371,9 @@ function buildBench(){
   shadowMat=new THREE.ShadowMaterial({opacity:0.2});
   var fl=new THREE.Mesh(new THREE.PlaneGeometry(120,120),shadowMat); fl.rotation.x=-Math.PI/2; fl.receiveShadow=true; bench.add(fl);
   themeBench();
+  setA=new THREE.Group(); bench.add(setA); curSet=setA;
   buildStrip(); buildESP(); buildRFM();
-  wireGroup=new THREE.Group(); bench.add(wireGroup);
+  wireGroup=new THREE.Group(); setA.add(wireGroup);
   selRing=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.035,8,32),new THREE.MeshBasicMaterial({color:0xff7a00})); selRing.rotation.x=Math.PI/2; selRing.visible=false; bench.add(selRing);
   // cincin berdenyut di pin yang baru dipasang lewat langkah otomatis (terlihat menembus kabel)
   hlRings=[0,1].map(function(){
@@ -382,12 +386,21 @@ function buildBench(){
   usbMesh=new THREE.Group();
   usbMesh.add(at(rbox(0.62,0.36,1.0,0.08,cab),u0.x,u0.y,u0.z+0.5));
   var uc=new THREE.CatmullRomCurve3([u0.clone().add(new THREE.Vector3(0,0,1)),u0.clone().add(new THREE.Vector3(0,-0.1,2)),u0.clone().add(new THREE.Vector3(0.5,-0.6,3.2)),u0.clone().add(new THREE.Vector3(2.2,-0.75,6))]);
-  usbMesh.add(new THREE.Mesh(new THREE.TubeGeometry(uc,48,0.13,10),cab)); bench.add(usbMesh);
+  usbMesh.add(new THREE.Mesh(new THREE.TubeGeometry(uc,48,0.13,10),cab)); setA.add(usbMesh);
+  // set penerima: bangun ulang (bukan clone) agar LED dan antenanya punya material sendiri
+  var keep={pwr:pwrLed,led:ledMesh,ant:antennaMesh,mid:antMid.clone()};
+  setB=new THREE.Group(); setB.position.x=SET_B_X; setB.visible=false; bench.add(setB); curSet=setB; buildingRx=true;
+  buildStrip(); buildESP(); buildRFM();
+  rxParts={pwr:pwrLed,led:ledMesh,ant:antennaMesh}; pwrLed=keep.pwr; ledMesh=keep.led; antennaMesh=keep.ant; antMid.copy(keep.mid); buildingRx=false;
+  antMidB.copy(antMid).add(new THREE.Vector3(SET_B_X,0,0));
+  wiresB=new THREE.Group(); setB.add(wiresB); usbB=usbMesh.clone(); setB.add(usbB);
+  setLabels=[sprite("Pengirim"),sprite("Penerima")]; setLabels[0].position.set(0.9,0.4,-4.4); setLabels[1].position.set(0.9+SET_B_X,0.4,-4.4);
+  setLabels.forEach(function(l){l.scale.set(5.6,1.4,1);l.visible=false;bench.add(l);});
   bench.traverse(function(o){if(o.isMesh&&!o.userData.flat&&o!==fl){o.castShadow=true;o.receiveShadow=true;}});
 }
 /* ESP32 DevKit V1, 28 x 51,5 mm, pin header menghadap ke atas */
 function buildESP(){
-  var g=new THREE.Group(); g.position.copy(ESP_POS); bench.add(g);
+  var g=new THREE.Group(); g.position.copy(ESP_POS); curSet.add(g);
   var W=2.8,L=5.15,T=0.16,Y=0.3,top=Y+T, zs=function(i){return -1.628+i*PITCH;};
   g.add(at(rbox(W,T,L,0.07,M(0x1d2129,0.6)),0,Y+T/2,0));
   g.add(decal(W,L,canvasTex(560,1030,function(x){
@@ -421,19 +434,19 @@ function buildESP(){
   mark(g,"espCan",0,top+0.33,-0.945); mark(g,"usb",0,top+0.14,2.62); mark(g,"led",0.75,top+0.08,0.34);
   mark(g,"pin3v3",1.27,top+0.85,zs(14)); mark(g,"btn",-0.82,top+0.25,2.1); mark(g,"espRight",1.27,top+0.85,zs(6));
 }
-function mark(g,name,x,y,z){var o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);ANCH[name]=o;}
+function mark(g,name,x,y,z){if(buildingRx)return;var o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);ANCH[name]=o;}
 /* stripboard 10,8 x 6,4 cm, lubang 2,54 mm, jalur tembaga di bawah; ESP32 dan RFM95 sama-sama di atasnya */
 function buildStrip(){
   var W=10.8,D=6.4,T=0.16,cols=Math.floor(W/PITCH),rows=Math.floor(D/PITCH),ox=(W*100-(cols-1)*25.4)/2,oy=(D*100-(rows-1)*25.4)/2;
   var holes=function(x,w,h,strip){for(var j=0;j<rows;j++){var y=oy+j*25.4;if(strip){x.fillStyle="#c98549";x.fillRect(0,y-10,w,20);}for(var i=0;i<cols;i++){var cx=ox+i*25.4;x.fillStyle=strip?"#e0a06a":"#ccb085";x.beginPath();x.arc(cx,y,5.5,0,7);x.fill();x.fillStyle="#6b4f2e";x.beginPath();x.arc(cx,y,2.8,0,7);x.fill();}}};
   var side=M(0xc4a374,0.85);
-  bench.add(at(new THREE.Mesh(new THREE.BoxGeometry(W,T,D),[side,side,
+  curSet.add(at(new THREE.Mesh(new THREE.BoxGeometry(W,T,D),[side,side,
     M(0xffffff,0.85,0,{map:canvasTex(W*100,D*100,function(x,w,h){x.fillStyle="#dcc49c";x.fillRect(0,0,w,h);holes(x,w,h,false);})}),
     M(0xffffff,0.5,0.3,{map:canvasTex(W*100,D*100,function(x,w,h){x.fillStyle="#d9c095";x.fillRect(0,0,w,h);holes(x,w,h,true);})}),side,side]),0.9,SB_TOP-T/2,0));
 }
 /* RFM95 (16 x 16 mm, pin 2 mm) di atas pin header yang disolder ke stripboard, antena kawat di pin ANA */
 function buildRFM(){
-  var g=new THREE.Group(); g.position.copy(RFM_POS); bench.add(g);
+  var g=new THREE.Group(); g.position.copy(RFM_POS); curSet.add(g);
   var top=SB_TOP;
   var ry=top+0.2, rt=ry+0.1;
   [-0.7,0.7].forEach(function(z){g.add(at(bx(1.6,0.2,0.2,plastic),0,top+0.1,z));});
@@ -481,7 +494,14 @@ function drawWires(){
   hlRings.forEach(function(m,i){m.visible=!!hl[i];if(hl[i])m.position.copy(hl[i]);});
   antennaMesh.visible=S.antenna;
   // kabel USB tercolok dan LED PWR menyala selama ada ESP32 yang menyala (pengirim atau penerima)
-  var powered=S.run.tx||S.run.rx; usbMesh.visible=powered; pwrLed.material.emissiveIntensity=powered?1.2:0;
+  // kabel set B meniru set A (rangkaian sama); bentuk area klik tidak ikut disalin
+  while(wiresB.children.length)wiresB.remove(wiresB.children[0]);
+  wireGroup.children.forEach(function(c){if(c.material!==hitMat)wiresB.add(c.clone());});
+  rxParts.ant.visible=S.antenna;
+  // saat dua set tampil, tiap set punya daya sendiri; saat satu set, set itu mewakili keduanya
+  var two=setB.visible, pa=two?S.run.tx:(S.run.tx||S.run.rx);
+  usbMesh.visible=pa; pwrLed.material.emissiveIntensity=pa?1.2:0;
+  usbB.visible=S.run.rx; rxParts.pwr.material.emissiveIntensity=S.run.rx?1.2:0;
 }
 
 /* ---------- field: diorama (balok tanah berumput) ---------- */
@@ -623,7 +643,7 @@ function loop(now){
   for(var i=rings.length-1;i>=0;i--){var r=rings[i];r.t+=dt;var s=1+r.t*r.max;r.m.scale.set(s,s,s);r.m.material.opacity=Math.max(0,0.9-r.t*0.9);if(r.t>1){scene.remove(r.m);r.m.geometry.dispose();rings.splice(i,1);}}
   for(var j=packets.length-1;j>=0;j--){var p=packets[j];p.t+=dt/0.9;var tt=Math.min(p.t,1);p.m.position.lerpVectors(p.a,p.b,tt);p.m.position.y+=Math.sin(tt*Math.PI)*0.8;
     if(!p.ok&&tt>0.55){p.m.material.opacity=Math.max(0,1-(tt-0.55)*3);} if(p.t>=1){if(p.ok)ring(p.b,0x2bd47a,3);scene.remove(p.m);p.m.geometry.dispose();packets.splice(j,1);}}
-  if(ledMesh){ledT=Math.max(0,ledT-dt);ledMesh.material.emissiveIntensity=ledT*4;} // LED biru mati, hanya berkedip saat paket dikirim
+  if(ledMesh){ledT=Math.max(0,ledT-dt);ledMesh.material.emissiveIntensity=ledT*4;ledT2=Math.max(0,ledT2-dt);rxParts.led.material.emissiveIntensity=ledT2*4;} // LED biru mati, hanya berkedip saat paket dikirim
   hlRings.forEach(function(g){if(g.visible){var p=Math.sin(now/180),u=g.userData;u.ring.scale.setScalar(1+0.25*p);u.ring.material.opacity=0.6+0.35*p;u.arrow.position.y=1.5+0.25*Math.sin(now/220);}});
   if(fieldObj.drone&&fieldObj.drone.visible){fieldObj.drone.position.y=4.2+Math.sin(now/600)*0.08;}
   renderer.render(scene,camera); drawLeaders();
@@ -661,7 +681,8 @@ function tick(){
     var target=onField?fieldObj[k].position.clone().add(new THREE.Vector3(0,1.92,-0.18)):null;
     // di meja kerja kedua papan berdekatan (BENCH_KM), jadi RSSI kuat seperti hasil tutorial; di lapangan pakai jarak slider
     var r=(onField?meanRssi(distKm(),S.env):meanRssi(BENCH_KM,"terbuka"))+gauss()*4, ok=r>=SENS[S.tx.sf];
-    if(onField)packet(txTip(),target,ok);
+    if(onField)packet(txTip(),target,ok); else if(setB.visible)packet(antMid,antMidB,ok); // di Step 4 paket terbang ke set penerima
+    if(ok)ledT2=0.25;
     if(ok)log(k,"Received packet 'hello "+n+"' with RSSI "+Math.round(r));
   });
 }
@@ -743,10 +764,10 @@ function renderContent(){
     if(circuitReady())h+=msg("ok","Rangkaian siap","Semua kabel dan antena sudah benar. Lanjut upload program.");
     else if(!S.lastStep||d.level==="rusak")d.items.forEach(function(i){h+=msg(i[0],i[1],i[2]);}); // saat langkah otomatis, sisa langkah terlihat di tabel, bukan sebagai pesan merah
     h+="<table class='t' style='margin-top:10px'><tr><th>RFM95</th><th>ESP32</th><th>Jalur</th><th></th></tr>"+NEED.map(function(n){var ok=wiredTo(n[0]).indexOf(n[1])>=0;return "<tr><td class='mono'>"+n[0]+"</td><td class='mono'>"+n[1]+(/^D\d+$/.test(n[1])?" <span class='gp'>GPIO "+n[1].slice(1)+"</span>":"")+"</td><td>"+n[2]+"</td><td class='st "+(ok?"y":"n")+"'>"+(ok?"✓":"–")+"</td></tr>";}).join("")+"</table>";
-    h+="<p class='muted' style='margin:8px 0 0;font-size:.82rem'>Di papan tertulis D18, di slide dan kode disebut GPIO 18. Keduanya pin yang sama.</p>";
+    h+="<p class='muted' style='margin:8px 0 0;font-size:.82rem'>Rangkaian ini dibuat dua kali: satu untuk pengirim, satu untuk penerima. Di papan tertulis D18, di slide dan kode disebut GPIO 18. Keduanya pin yang sama.</p>";
     h+="<div class='row' style='margin-top:10px'><button class='btn ghost' type='button' id='resetAll'>Reset simulasi</button></div>";
   } else if(id==="program"){
-    h+="<h2>Upload program</h2><ol class='steps'><li>Upload kode pengirim ke ESP32 pertama dan kode penerima ke ESP32 kedua.</li><li>Buka Serial Monitor penerima di bawah (115200 baud).</li><li>Klik “Reset sender (tombol EN)”. Paket dan RSSI akan muncul di penerima.</li></ol>";
+    h+="<h2>Upload program</h2><p class='muted' style='margin:0 0 8px'>Ada dua set yang dirangkai sama persis: kiri <b>pengirim</b>, kanan <b>penerima</b>. Masing-masing dicolok ke laptop lewat USB.</p><ol class='steps'><li>Upload kode pengirim ke ESP32 pertama dan kode penerima ke ESP32 kedua.</li><li>Buka Serial Monitor penerima di bawah (115200 baud).</li><li>Klik “Reset sender (tombol EN)”. Paket dan RSSI akan muncul di penerima.</li></ol>";
     h+="<div class='tabs' role='tablist'><button role='tab' type='button' data-code='tx' aria-selected='"+(S.codeSide==="tx")+"'>Kode pengirim</button><button role='tab' type='button' data-code='rx' aria-selected='"+(S.codeSide==="rx")+"'>Kode penerima</button></div>";
     h+="<div class='code'>"+codeHtml(S.codeSide)+"</div>";
     // tombol dalam grid 2 kolom: kiri pengirim, kanan penerima; tombol EN selebar panel
@@ -888,13 +909,14 @@ function drawLeaders(){
 
 function applyScene(){
   var id=curLesson(), onField=id==="jarak";
-  bench.visible=!onField; field.visible=onField; scene.fog=onField?null:benchFog;
+  bench.visible=!onField; field.visible=onField;
+  var two=id==="program"; setB.visible=two; setLabels.forEach(function(l){l.visible=two;}); scene.fog=onField?null:benchFog;
   rings.concat(packets).forEach(function(r){scene.remove(r.m);r.m.geometry.dispose();}); rings.length=0; packets.length=0; // efek adegan lama jangan terbawa
   if(onField){layoutField();var air=S.env==="udara";setCam(new THREE.Vector3(0.2,air?1.6:0.4,-0.6),air?62:58,0.12,air?0.98:0.92);}
   else if(id==="rfm")setCam(RFM_POS.clone().add(new THREE.Vector3(0,0.6,0)),28,0.6,0.85);
   else if(id==="esp")setCam(ESP_POS.clone().add(new THREE.Vector3(0,0.4,0.3)),30,0.4,0.8);
   else if(id==="rangkai")setCam(new THREE.Vector3(0.4,0.9,0.3),37,0.25,0.72);
-  else setCam(new THREE.Vector3(0.5,2.6,0.2),34,0.72,0.98);
+  else{var nar=window.innerWidth<=980; setCam(new THREE.Vector3(0.9+SET_B_X/2+(nar?0:3),2.2,0),nar?90:74,0.28,0.95);} // dua set; di HP tanpa geser dan lebih jauh
 }
 function refresh(){drawWires();renderLessons();renderContent();renderDock();renderCallouts();if(field.visible)layoutField();}
 window.addEventListener("hashchange",function(){S.sel=null;$("tip").style.display="none";applyScene();refresh();});

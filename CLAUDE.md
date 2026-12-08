@@ -25,7 +25,7 @@ Simulasi web interaktif 3D untuk belajar modul LoRa RFM95 dengan ESP32 DevKit V1
 
 ## Sambungan pin (RFM95 → ESP32)
 3.3V→3V3, GND→GND, SCK→D18, MISO→D19, MOSI→D23, NSS→D5, RESET→D14, DIO0→D2. Antena: kawat 81,9 mm ke pin ANA.
-Di model 3D (sesuai slide 5 dan 8): ESP32 dan RFM95 dirakit di satu stripboard per set; kabel jumper (konektor Dupont) dari pin header 2,54 mm di sebelah RFM95 ke pin header ESP32 yang menghadap ke atas. Di tabel ditulis D18 beserta "GPIO 18" seperti di slide; jalur daya disebut "Listrik".
+Di model 3D (sesuai slide 5 dan 8): ESP32 dan RFM95 dirakit di satu stripboard per set. Step 1–3 menampilkan satu set (set A, bisa diklik). Step 4 menampilkan dua set berdampingan: set A = pengirim (kiri), set B = penerima (kanan, `SET_B_X`), dibangun ulang dengan fungsi yang sama (`buildingRx`) dan kabelnya meniru set A; masing-masing punya kabel USB, LED PWR, LED biru (penerima berkedip saat paket masuk), dan label; paket terbang dari antena pengirim ke penerima. kabel jumper (konektor Dupont) dari pin header 2,54 mm di sebelah RFM95 ke pin header ESP32 yang menghadap ke atas. Di tabel ditulis D18 beserta "GPIO 18" seperti di slide; jalur daya disebut "Listrik".
 Cara merangkai: manual (klik pin), otomatis bagian demi bagian (antena dulu, lalu urutan tabel `NEED`; penjelasan tiap langkah di `STEP_INFO`), atau pasang semua sekaligus. Kunci pin sambungan benar ada di `RK`/`EK`.
 Kesalahan yang disimulasikan: 3.3V ke VIN (rusak), daya terbalik (rusak), tanpa daya/SPI salah (gagal inisialisasi, Serial mencetak "."), MISO/MOSI tertukar, DIO0 salah (peringatan), tanpa antena (pengirim dihentikan).
 

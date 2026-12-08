@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Belajar LoRa 3D: RFM95 + ESP32</title>
+<title>Modul Komunikasi LoRa: Setup &amp; Pengujian Jarak</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -13,22 +13,6 @@
   --term:#101828; --term-ink:#d7e3f4; --term-dim:#8796ad; --focus:#2f6db5; --chip:#f1f4f8;
   --grid:#b9c5d4; --shadow:.22;
   color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0f1626; --bg2:#18223a; --panel:rgba(24,34,58,.94); --panel-solid:#18223a; --ink:#e8ecf4; --muted:#a9b3c7; --line:#2d3a57;
-    --accent:#f2a65a; --accent-soft:#3a2a1a; --ok:#6fd39a; --ok-soft:#173326; --bad:#ff8a80; --bad-soft:#3b1d1d; --warn:#f5c56b; --warn-soft:#3a2f14;
-    --term:#0a0f1c; --term-ink:#d7e3f4; --term-dim:#7d8ba3; --focus:#8bb4ff; --chip:#1f2a44;
-    --grid:#26324d; --shadow:.45;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0f1626; --bg2:#18223a; --panel:rgba(24,34,58,.94); --panel-solid:#18223a; --ink:#e8ecf4; --muted:#a9b3c7; --line:#2d3a57;
-  --accent:#f2a65a; --accent-soft:#3a2a1a; --ok:#6fd39a; --ok-soft:#173326; --bad:#ff8a80; --bad-soft:#3b1d1d; --warn:#f5c56b; --warn-soft:#3a2f14;
-  --term:#0a0f1c; --term-ink:#d7e3f4; --term-dim:#7d8ba3; --focus:#8bb4ff; --chip:#1f2a44;
-  --grid:#26324d; --shadow:.45;
-  color-scheme:dark;
 }
 :root{box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px); height:100%}
@@ -49,7 +33,7 @@ button,select,input{font:inherit; color:inherit}
 #brand h1{font-size:28px; font-weight:700; letter-spacing:.5px; line-height:1}
 #brand h1 span{color:var(--accent)}
 #brand p{margin:7px 0 0; font-size:11px; font-weight:600; letter-spacing:4px; color:var(--muted)}
-#deco{position:fixed; left:360px; top:10px; z-index:1; color:var(--line); pointer-events:none}
+#deco{position:fixed; left:440px; top:10px; z-index:1; color:var(--line); pointer-events:none}
 #side{position:fixed; right:24px; top:calc(16px + var(--st)); bottom:calc(16px + var(--sb)); width:var(--rw); display:flex; flex-direction:column; gap:12px; z-index:3}
 #status{display:flex; gap:12px; align-items:center; padding:12px 14px; flex:none}
 #status .ico{flex:none; width:40px; height:40px; border-radius:12px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center}
@@ -58,7 +42,6 @@ button,select,input{font:inherit; color:inherit}
 #status .pg span b{font-family:"Space Grotesk"; font-size:1rem; letter-spacing:0; color:var(--ink)}
 #status .bar{height:6px; border-radius:3px; background:var(--chip); margin-top:6px; overflow:hidden}
 #status .bar i{display:block; height:100%; background:var(--accent); border-radius:3px; transition:width .4s}
-.pill{flex:none; background:var(--chip); border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:.8rem; font-weight:600; cursor:pointer}
 #content{flex:1; min-height:0; overflow:auto; padding:20px}
 #content h2{font-size:1.45rem; margin-bottom:8px}
 #content p{margin:0 0 12px}
@@ -190,7 +173,7 @@ h3.sub{font-size:1rem; margin:16px 0 4px}
 </div>
 <header id="brand">
   <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"><path d="M10 20a17 17 0 0 1 24 0"/><path d="M15 25.5a10 10 0 0 1 14 0"/></g><circle cx="22" cy="32" r="3.6" fill="var(--accent)"/><path d="M22 35.5v6" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/></svg>
-  <div><h1>BELAJAR <span>LoRa</span></h1><p>RAKIT · PROGRAM · UJI JARAK</p></div>
+  <div><h1>Modul Komunikasi <span>LoRa</span></h1><p>SETUP &amp; PENGUJIAN JARAK</p></div>
 </header>
 <svg id="deco" width="330" height="80" viewBox="0 0 330 80" aria-hidden="true">
   <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 5"><path d="M10 66c40-50 90-50 130 0"/><path d="M30 66c28-32 62-32 90 0"/></g>
@@ -198,15 +181,14 @@ h3.sub{font-size:1rem; margin:16px 0 4px}
   <g transform="translate(270 40)" stroke="currentColor" stroke-width="2" fill="none"><path d="M-18-8L18 8M-18 8L18-8"/><rect x="-7" y="-4" width="14" height="8" rx="2" fill="currentColor"/><ellipse cx="-20" cy="-9" rx="9" ry="2.5"/><ellipse cx="20" cy="-9" rx="9" ry="2.5"/><ellipse cx="-20" cy="9" rx="9" ry="2.5"/><ellipse cx="20" cy="9" rx="9" ry="2.5"/></g>
 </svg>
 <div id="tip"></div>
-<nav id="lessonbar" aria-label="Pelajaran">
-  <div class="head"><h2>PELAJARAN</h2><p id="hint">Seret untuk memutar, klik kanan atau Shift+seret untuk menggeser, gulir atau cubit untuk zoom.</p></div>
+<nav id="lessonbar" aria-label="Steps">
+  <div class="head"><h2>STEPS</h2><p id="hint">Seret untuk memutar, klik kanan atau Shift+seret untuk menggeser, gulir atau cubit untuk zoom.</p></div>
   <ol id="lessonList"></ol>
 </nav>
 <aside id="side">
   <div id="status" class="panel">
     <div class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></div>
-    <div class="pg"><span>KEMAJUAN <b id="progress">0/6</b></span><div class="bar"><i id="progBar" style="width:0"></i></div></div>
-    <button class="pill" id="themeBtn" type="button" aria-label="Ganti tema">Tema: Otomatis</button>
+    <div class="pg"><span>PROGRESS <b id="progress">0/6</b></span><div class="bar"><i id="progBar" style="width:0"></i></div></div>
   </div>
   <main id="content" class="panel" aria-live="polite"></main>
   <section id="dock" aria-label="Serial Monitor"></section>
@@ -248,7 +230,7 @@ var STEP_INFO={
   MOSI:"Data dari ESP32 ke modul.",
   NSS:"Memilih modul saat ESP32 ingin berbicara dengannya.",
   RESET:"Dipakai ESP32 untuk memulai ulang modul.",
-  DIO0:"Memberi tanda ke ESP32, misalnya ada pesan masuk."};
+  DIO0:"Memberi tanda ke ESP32, misalnya ada paket masuk."};
 var STEPS=1+NEED.length;
 var WCOL={"3.3V":0xd6372b,"GND":0x2b2f36,"SCK":0xe0b000,"MISO":0x2e9d4f,"MOSI":0x2f6db5,"NSS":0xe07a1f,"RESET":0x8a4fc7,"DIO0":0xe8edf5};
 
@@ -256,7 +238,7 @@ var LESSONS=[
  {id:"rfm",t:"Kenalan dengan RFM95"},
  {id:"esp",t:"Kenalan dengan ESP32"},
  {id:"rangkai",t:"Rangkai kabel"},
- {id:"program",t:"Unggah program"},
+ {id:"program",t:"Upload program"},
  {id:"jarak",t:"Uji jarak dan SF"}
 ];
 
@@ -284,7 +266,7 @@ function kbps(sf){return sf*0.8*125000/Math.pow(2,sf)/1000;}
 var BENCH_KM=0.003; // dua papan di meja yang sama: sekitar 3 m
 // SNR = RSSI dikurangi derau dasar BW 125 kHz (−174 + 10·log10(125000) + NF 6 dB ≈ −117 dBm), dibatasi +10 dB seperti nilai yang dilaporkan modul
 var NOISE=-117; function snr(r){return Math.min(10,r-NOISE);}
-// uji lapangan sesuai slide: kirim 100 pesan di satu titik, catat yang sampai, RSSI, dan SNR
+// uji lapangan sesuai slide: kirim 100 paket di satu titik, catat yang sampai, RSSI, dan SNR
 function test100(){
   var dk=distKm(),got=0,rs=0,ss=0;
   for(var i=0;i<100;i++){var r=meanRssi(dk,S.env)+gauss()*4;if(r>=SENS[S.tx.sf]){got++;rs+=r;ss+=snr(r);}}
@@ -308,7 +290,7 @@ function diagnose(){
   if(swap)d.items.push(["bad","MISO dan MOSI tertukar","Arah data terbalik, ESP32 tidak bisa membaca modul. Tidak merusak, cukup ditukar kembali."]);
   var spi=wrong.filter(function(w){return w!=="DIO0";});
   if(spi.length){d.initOk=false;if(!swap||spi.length>2)d.items.push(["bad","Belum benar: "+spi.join(", "),"ESP32 tidak bisa berkomunikasi dengan modul, jadi program terus mencetak titik. Tidak merusak; perbaiki sesuai tabel."]);}
-  if(wrong.indexOf("DIO0")>=0){d.dio0=false;d.items.push(["warn","DIO0 belum ke D2","Modul tetap menyala, tetapi pin ini memberi tanda pesan masuk ke ESP32."]);}
+  if(wrong.indexOf("DIO0")>=0){d.dio0=false;d.items.push(["warn","DIO0 belum ke D2","Modul tetap menyala, tetapi pin ini memberi tanda paket masuk ke ESP32."]);}
   if(wiredTo("ANA").length)d.items.push(["warn","Pin ANA untuk antena","Pin ini tidak disambung ke ESP32. Lepas kabelnya."]);
   if(!S.antenna)d.items.push(["warn","Antena belum terpasang","Mengirim tanpa antena bisa merusak pemancar."]);
   if(d.level==="rusak")d.initOk=false;
@@ -345,7 +327,6 @@ function init3D(){
   var sun=new THREE.DirectionalLight(0xffffff,2.3); sun.position.set(-7,14,9); sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=14; sun.shadow.camera.bottom=-14; sun.shadow.camera.far=60; sun.shadow.bias=-0.0003; sun.shadow.normalBias=0.02;
   scene.add(sun);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",themeBench);
   buildBench(); buildField();
   resize(); window.addEventListener("resize",resize); watchDpr();
   bindControls();
@@ -642,7 +623,7 @@ function loop(now){
   for(var i=rings.length-1;i>=0;i--){var r=rings[i];r.t+=dt;var s=1+r.t*r.max;r.m.scale.set(s,s,s);r.m.material.opacity=Math.max(0,0.9-r.t*0.9);if(r.t>1){scene.remove(r.m);r.m.geometry.dispose();rings.splice(i,1);}}
   for(var j=packets.length-1;j>=0;j--){var p=packets[j];p.t+=dt/0.9;var tt=Math.min(p.t,1);p.m.position.lerpVectors(p.a,p.b,tt);p.m.position.y+=Math.sin(tt*Math.PI)*0.8;
     if(!p.ok&&tt>0.55){p.m.material.opacity=Math.max(0,1-(tt-0.55)*3);} if(p.t>=1){if(p.ok)ring(p.b,0x2bd47a,3);scene.remove(p.m);p.m.geometry.dispose();packets.splice(j,1);}}
-  if(ledMesh){ledT=Math.max(0,ledT-dt);ledMesh.material.emissiveIntensity=ledT*4;} // LED biru mati, hanya berkedip saat pesan dikirim
+  if(ledMesh){ledT=Math.max(0,ledT-dt);ledMesh.material.emissiveIntensity=ledT*4;} // LED biru mati, hanya berkedip saat paket dikirim
   hlRings.forEach(function(g){if(g.visible){var p=Math.sin(now/180),u=g.userData;u.ring.scale.setScalar(1+0.25*p);u.ring.material.opacity=0.6+0.35*p;u.arrow.position.y=1.5+0.25*Math.sin(now/220);}});
   if(fieldObj.drone&&fieldObj.drone.visible){fieldObj.drone.position.y=4.2+Math.sin(now/600)*0.08;}
   renderer.render(scene,camera); drawLeaders();
@@ -655,14 +636,14 @@ function upload(k,viaEN){
   var d=diagnose(); S.dockTab=viaEN?"rx":k; S.enHint=false; // setelah tekan EN, hasilnya dilihat di Serial Monitor penerima
   if(d.level==="rusak")S.damaged=true;
   S.run[k]=true;if(k==="tx"){S.txHalted=false;S.counter=0;}
-  log(k,viaEN?"--- tombol EN ditekan, ESP32 dimulai ulang ---":"--- program diunggah, ESP32 dimulai ulang ---","dim");
+  log(k,viaEN?"--- tombol EN ditekan, ESP32 di-reset ---":"--- program di-upload, ESP32 di-reset ---","dim");
   log(k,k==="tx"?"LoRa Sender":"LoRa Receiver");
   if(S.damaged){S.init[k]=false;log(k,"(modul tidak merespons: rusak karena tegangan salah)","err");}
   else if(d.initOk){S.init[k]=true;log(k,"LoRa Initializing OK!","okl");}
   else S.init[k]=false;
   refresh();
 }
-// penanda di Serial Monitor penerima saat pengaturan uji jarak diubah, agar pesan lama tidak dikira pesan baru
+// penanda di Serial Monitor penerima saat pengaturan uji jarak diubah, agar paket lama tidak dikira paket baru
 function settingsMarker(){clearTimeout(settingsMarker.t);settingsMarker.t=setTimeout(function(){
   var t="--- diubah: "+fmtD(distKm())+", "+ENVN[S.env]+", SF"+S.tx.sf+" ---";
   if(S.run.rx&&t!==settingsMarker.last){settingsMarker.last=t;log("rx",t,"dim");}},400);}
@@ -705,7 +686,7 @@ var ART={
 function renderLessons(){
   var cur=curLesson();
   $("lessonList").innerHTML=LESSONS.map(function(l,i){var done=lessonDone(l.id);
-    return "<li><a href='#"+l.id+"' class='"+(done?"done":"")+"'"+(l.id===cur?" aria-current='page'":"")+"><span class='art' aria-hidden='true'><svg width='62' height='57' viewBox='0 0 72 66'>"+ART[l.id]+"</svg></span><span class='tt'><small>Pelajaran "+(i+1)+"</small>"+esc(l.t)+"</span><span class='ck' aria-label='"+(done?"selesai":"belum selesai")+"'>"+(done?"✓":"")+"</span></a></li>";}).join("");
+    return "<li><a href='#"+l.id+"' class='"+(done?"done":"")+"'"+(l.id===cur?" aria-current='page'":"")+"><span class='art' aria-hidden='true'><svg width='62' height='57' viewBox='0 0 72 66'>"+ART[l.id]+"</svg></span><span class='tt'><small>Step "+(i+1)+"</small>"+esc(l.t)+"</span><span class='ck' aria-label='"+(done?"selesai":"belum selesai")+"'>"+(done?"✓":"")+"</span></a></li>";}).join("");
   var n=LESSONS.filter(function(l){return lessonDone(l.id);}).length;
   $("progress").textContent=n+"/"+LESSONS.length; $("progBar").style.width=(n/LESSONS.length*100)+"%";
   // geser daftar (bukan halaman) agar kartu pelajaran aktif terlihat
@@ -721,7 +702,7 @@ function lessonDone(id){
 
 var COMP={
  rfm:{ringkas:"<p>RFM95 adalah modul radio LoRa buatan HopeRF dengan chip Semtech SX1276 di dalamnya. Modul ini yang memancarkan dan menangkap sinyal; ESP32 hanya memberi perintah.</p><p class='muted'>Ukurannya kecil, sekitar 16 × 16 mm, dengan 16 pin di dua sisi. Jarak antar pin hanya 2 mm, jadi pin header perlu disolder agar bisa dirakit.</p>",
-      pin:"<table class='t'><tr><th>Pin</th><th>Fungsi</th></tr><tr><td class='mono'>ANA</td><td>Antena</td></tr><tr><td class='mono'>3.3V, GND</td><td>Daya</td></tr><tr><td class='mono'>SCK, MISO, MOSI</td><td>Jalur data SPI</td></tr><tr><td class='mono'>NSS</td><td>Memilih modul saat ESP32 berbicara</td></tr><tr><td class='mono'>RESET</td><td>Memulai ulang modul</td></tr><tr><td class='mono'>DIO0</td><td>Memberi tanda, misalnya ada pesan masuk</td></tr><tr><td class='mono'>DIO1–DIO5</td><td>Tidak dipakai di tutorial ini</td></tr></table>",
+      pin:"<table class='t'><tr><th>Pin</th><th>Fungsi</th></tr><tr><td class='mono'>ANA</td><td>Antena</td></tr><tr><td class='mono'>3.3V, GND</td><td>Daya</td></tr><tr><td class='mono'>SCK, MISO, MOSI</td><td>Jalur data SPI</td></tr><tr><td class='mono'>NSS</td><td>Memilih modul saat ESP32 berbicara</td></tr><tr><td class='mono'>RESET</td><td>Memulai ulang modul</td></tr><tr><td class='mono'>DIO0</td><td>Memberi tanda, misalnya ada paket masuk</td></tr><tr><td class='mono'>DIO1–DIO5</td><td>Tidak dipakai di tutorial ini</td></tr></table>",
       spek:"<table class='t'><tr><td>Chip</td><td>Semtech SX1276</td></tr><tr><td>Frekuensi</td><td>915 MHz, bisa disetel ke 920–923 MHz</td></tr><tr><td>Tegangan kerja</td><td>3,3 V</td></tr><tr><td>Daya pancar</td><td>sampai +20 dBm</td></tr><tr><td>Sensitivitas</td><td>−123 dBm (SF7) sampai −137 dBm (SF12), BW 125 kHz</td></tr><tr><td>Antarmuka</td><td>SPI</td></tr></table>"},
  esp:{ringkas:"<p>ESP32 DevKit V1 adalah papan mikrokontroler yang menjadi “otak”: menjalankan program, mengatur modul LoRa lewat jalur SPI, dan menampilkan hasil ke Serial Monitor lewat kabel USB.</p><p class='muted'>Papan ini bekerja di 3,3 V, sama dengan RFM95, jadi keduanya bisa disambung langsung tanpa pengubah tegangan.</p>",
       pin:"<table class='t'><tr><th>Pin</th><th>Dipakai untuk</th></tr><tr><td class='mono'>3V3, GND</td><td>Daya untuk modul</td></tr><tr><td class='mono'>D18, D19, D23</td><td>SCK, MISO, MOSI (GPIO 18, 19, 23)</td></tr><tr><td class='mono'>D5</td><td>NSS (GPIO 5)</td></tr><tr><td class='mono'>D14</td><td>RESET (GPIO 14)</td></tr><tr><td class='mono'>D2</td><td>DIO0 (GPIO 2)</td></tr><tr><td class='mono'>VIN</td><td>Sekitar 5 V dari USB. Jangan ke modul LoRa</td></tr></table>",
@@ -751,48 +732,48 @@ function renderContent(){
     var ns=nextStep(), done=stepsDone();
     h+="<h2>Rangkai kabel</h2><p>Pilih cara merangkai:</p><div class='ways'>";
     h+="<div class='way'><b>Manual</b><span>Klik pin di RFM95, lalu klik pin tujuan di ESP32. Klik kabel untuk melepasnya.</span></div>";
-    h+="<div class='way'><b>Otomatis, langkah demi langkah</b><span>Setiap klik memasang satu bagian beserta penjelasannya.</span><div class='row'>"+
-      (ns?"<button class='btn accent' type='button' id='stepW'>Pasang langkah berikutnya ("+(done+1)+"/"+STEPS+")</button>":"<span class='y'><b>Semua langkah selesai</b></span>")+
+    h+="<div class='way'><b>Otomatis, bagian demi bagian</b><span>Setiap klik memasang satu bagian beserta penjelasannya.</span><div class='row'>"+
+      (ns?"<button class='btn accent' type='button' id='stepW'>Pasang bagian berikutnya ("+(done+1)+"/"+STEPS+")</button>":"<span class='y'><b>Semua bagian selesai</b></span>")+
       "<button class='btn ghost' type='button' id='autoW'>Pasang semua sekaligus</button></div></div></div>";
     if(S.lastStep){var ls=S.lastStep, nd=NEED.filter(function(n){return n[0]===ls;})[0];
-      h+=msg("info","Langkah "+done+" dari "+STEPS+": "+(ls==="ANA"?"antena kawat 81,9 mm ke pin ANA":ls+" → "+nd[1]+(/^D\d+$/.test(nd[1])?" (GPIO "+nd[1].slice(1)+")":"")),STEP_INFO[ls]+" Bagian yang baru dipasang disorot oranye di papan.");}
+      h+=msg("info","Bagian "+done+" dari "+STEPS+": "+(ls==="ANA"?"antena kawat 81,9 mm ke pin ANA":ls+" → "+nd[1]+(/^D\d+$/.test(nd[1])?" (GPIO "+nd[1].slice(1)+")":"")),STEP_INFO[ls]+" Bagian yang baru dipasang disorot oranye di papan.");}
     h+="<label class='check'><input type='checkbox' id='antChk'"+(S.antenna?" checked":"")+"><span><b>Solder antena kawat 81,9 mm ke pin ANA</b></span></label>";
     h+="<div class='row'><button class='btn ghost' type='button' id='clearW'>Lepas semua</button></div>";
-    if(S.damaged)h+=msg("bad","Modul sudah rusak","Pernah dinyalakan dengan sambungan daya yang salah. Klik “Mulai ulang” di bawah untuk memakai modul baru.");
-    if(circuitReady())h+=msg("ok","Rangkaian siap","Semua kabel dan antena sudah benar. Lanjut unggah program.");
+    if(S.damaged)h+=msg("bad","Modul sudah rusak","Pernah dinyalakan dengan sambungan daya yang salah. Klik “Reset simulasi” di bawah untuk memakai modul baru.");
+    if(circuitReady())h+=msg("ok","Rangkaian siap","Semua kabel dan antena sudah benar. Lanjut upload program.");
     else if(!S.lastStep||d.level==="rusak")d.items.forEach(function(i){h+=msg(i[0],i[1],i[2]);}); // saat langkah otomatis, sisa langkah terlihat di tabel, bukan sebagai pesan merah
     h+="<table class='t' style='margin-top:10px'><tr><th>RFM95</th><th>ESP32</th><th>Jalur</th><th></th></tr>"+NEED.map(function(n){var ok=wiredTo(n[0]).indexOf(n[1])>=0;return "<tr><td class='mono'>"+n[0]+"</td><td class='mono'>"+n[1]+(/^D\d+$/.test(n[1])?" <span class='gp'>GPIO "+n[1].slice(1)+"</span>":"")+"</td><td>"+n[2]+"</td><td class='st "+(ok?"y":"n")+"'>"+(ok?"✓":"–")+"</td></tr>";}).join("")+"</table>";
     h+="<p class='muted' style='margin:8px 0 0;font-size:.82rem'>Di papan tertulis D18, di slide dan kode disebut GPIO 18. Keduanya pin yang sama.</p>";
-    h+="<div class='row' style='margin-top:10px'><button class='btn ghost' type='button' id='resetAll'>Mulai ulang simulasi</button></div>";
+    h+="<div class='row' style='margin-top:10px'><button class='btn ghost' type='button' id='resetAll'>Reset simulasi</button></div>";
   } else if(id==="program"){
-    h+="<h2>Unggah program</h2><ol class='steps'><li>Unggah kode pengirim ke ESP32 pertama dan kode penerima ke ESP32 kedua.</li><li>Buka Serial Monitor penerima di bawah (115200 baud).</li><li>Klik “Mulai ulang pengirim (tombol EN)”. Pesan dan RSSI akan muncul di penerima.</li></ol>";
+    h+="<h2>Upload program</h2><ol class='steps'><li>Upload kode pengirim ke ESP32 pertama dan kode penerima ke ESP32 kedua.</li><li>Buka Serial Monitor penerima di bawah (115200 baud).</li><li>Klik “Reset sender (tombol EN)”. Paket dan RSSI akan muncul di penerima.</li></ol>";
     h+="<div class='tabs' role='tablist'><button role='tab' type='button' data-code='tx' aria-selected='"+(S.codeSide==="tx")+"'>Kode pengirim</button><button role='tab' type='button' data-code='rx' aria-selected='"+(S.codeSide==="rx")+"'>Kode penerima</button></div>";
     h+="<div class='code'>"+codeHtml(S.codeSide)+"</div>";
     // tombol dalam grid 2 kolom: kiri pengirim, kanan penerima; tombol EN selebar panel
     h+="<div class='bgrid'><span class='bh'>Pengirim</span><span class='bh'>Penerima</span>"+
-      "<button class='btn accent' type='button' id='upTx' aria-label='Unggah ke pengirim'>Unggah program</button><button class='btn accent' type='button' id='upRx' aria-label='Unggah ke penerima'>Unggah program</button>"+
-      "<button class='btn span2' type='button' id='enTx'>Mulai ulang pengirim (tombol EN)</button>"+
+      "<button class='btn accent' type='button' id='upTx' aria-label='Upload ke pengirim'>Upload</button><button class='btn accent' type='button' id='upRx' aria-label='Upload ke penerima'>Upload</button>"+
+      "<button class='btn span2' type='button' id='enTx'>Reset sender (tombol EN)</button>"+
       "<button class='btn ghost' type='button' id='stTx' aria-label='Matikan pengirim'>Matikan</button><button class='btn ghost' type='button' id='stRx' aria-label='Matikan penerima'>Matikan</button></div>";
-    if(S.enHint)h+=msg("info","Pengirim belum berisi program","Unggah kode pengirim dulu, lalu tekan EN.");
+    if(S.enHint)h+=msg("info","Pengirim belum berisi program","Upload kode pengirim dulu, lalu tekan EN.");
     var dd=diagnose();
-    if(S.damaged)h+=msg("bad","Modul rusak","Kembali ke pelajaran 3 dan mulai ulang simulasi.");
-    else if(!dd.initOk)h+=msg("warn","Rangkaian belum benar","Program tetap bisa diunggah, tapi modul tidak akan terdeteksi. Perhatikan Serial Monitor.");
+    if(S.damaged)h+=msg("bad","Modul rusak","Kembali ke step 3 dan reset simulasi.");
+    else if(!dd.initOk)h+=msg("warn","Rangkaian belum benar","Program tetap bisa di-upload, tapi modul tidak akan terdeteksi. Perhatikan Serial Monitor.");
     else if(!S.antenna)h+=msg("warn","Antena belum terpasang","Pengirim akan berhenti sebelum memancar.");
     h+="<p class='muted' style='margin-top:10px'>Kedua papan berdekatan di meja, jadi RSSI kuat, sekitar −30 dBm. Makin mendekati nol, makin kuat. Bagian berwarna oranye di kode adalah pengaturan frekuensi, SF, dan kode jaringan; nilainya harus sama di pengirim dan penerima.</p>";
   } else if(id==="jarak"){
     var dk=distKm(),sf=S.tx.sf,r=meanRssi(dk,S.env),m=r-SENS[sf],p=phi(m/4)*100,rk=rangeKm(sf,S.env),cls=p>=90?"good":(p>=50?"mid":"low");
     var ready=linkReady();
-    h+="<h2>Uji jarak dan SF</h2><p>Penerima diam di satu titik. Geser jarak untuk membawa pengirim menjauh (di mode udara, pengirimnya drone), lalu lihat pesan yang terbang di lapangan. Hijau berarti sampai, merah berarti hilang.</p>";
-    if(!ready)h+=msg("info","Pengirim dan penerima belum siap","Unggah program di pelajaran 4 dengan rangkaian yang benar, atau siapkan otomatis.")+"<div class='row'><button class='btn accent' type='button' id='quickRun'>Siapkan dan jalankan otomatis</button></div>";
+    h+="<h2>Uji jarak dan SF</h2><p>Penerima diam di satu titik. Geser jarak untuk membawa pengirim menjauh (di mode udara, pengirimnya drone), lalu lihat paket yang terbang di lapangan. Hijau berarti sampai, merah berarti hilang.</p>";
+    if(!ready)h+=msg("info","Pengirim dan penerima belum siap","Upload program di step 4 dengan rangkaian yang benar, atau siapkan otomatis.")+"<div class='row'><button class='btn accent' type='button' id='quickRun'>Siapkan dan jalankan otomatis</button></div>";
     h+="<div class='ctrl'><span>Jarak: "+fmtD(dk)+"</span><input type='range' id='dist' min='0' max='1000' step='any' value='"+S.distV+"' aria-label='Jarak pengirim dari penerima'>";
     // jarak cepat: titik uji seperti di slide 13 (100 m, 250 m, 500 m, …)
     h+="<div class='chips' role='group' aria-label='Jarak cepat'>"+QUICK_KM.map(function(k){return "<button type='button' data-km='"+k+"' aria-pressed='"+(Math.abs(dk-k)<1e-6)+"'>"+(k<1?k*1000+" m":k+" km")+"</button>";}).join("")+"</div></div>";
     h+="<div class='ctrl'><span>Spreading Factor</span>"+seg([[7,"SF7"],[9,"SF9"],[12,"SF12"]],sf,"sf")+"<small class='muted'>SF ibarat kecepatan bicara: makin lambat, makin jauh terdengar, tapi data yang terkirim makin sedikit.</small></div>";
     h+="<div class='ctrl'><span>Lingkungan</span>"+seg([["kota","Kota"],["terbuka","Terbuka"],["udara","Udara"]],S.env,"env")+"</div>";
-    h+="<div class='readouts'>"+ro(cls,(p>=99.5?">99":p<0.5?"<1":Math.round(p))+"%","pesan diperkirakan sampai")+ro(cls,num(r,0)+" dBm","RSSI rata-rata, batas "+num(SENS[sf],0)+" dBm")+ro("",fmtD(rk),"jangkauan perkiraan, "+ENVN[S.env])+ro("","~"+num(kbps(sf),1)+" kbps","kecepatan data")+ro("",Math.round(toaMs(sf,8))+" ms","waktu di udara per pesan")+"</div>";
-    h+="<h3 class='sub'>Uji 100 pesan</h3><p class='muted' style='font-size:.85rem'>Seperti rencana uji di lapangan: penerima diam, pengirim di titik ini mengirim 100 pesan, lalu hasilnya dicatat.</p>";
-    // uji hanya bisa saat pengirim dan penerima benar-benar berjalan, sama seperti pesan di Serial Monitor
-    h+=ready?"<button class='btn accent' type='button' id='t100'>Kirim 100 pesan di titik ini</button>":"<p class='muted' style='font-size:.85rem'><b>Jalankan pengirim dan penerima dulu</b> (tombol di atas) untuk mulai uji.</p>";
+    h+="<div class='readouts'>"+ro(cls,(p>=99.5?">99":p<0.5?"<1":Math.round(p))+"%","paket diperkirakan sampai")+ro(cls,num(r,0)+" dBm","RSSI rata-rata, batas "+num(SENS[sf],0)+" dBm")+ro("",fmtD(rk),"jangkauan perkiraan, "+ENVN[S.env])+ro("","~"+num(kbps(sf),1)+" kbps","kecepatan data")+ro("",Math.round(toaMs(sf,8))+" ms","waktu di udara per paket")+"</div>";
+    h+="<h3 class='sub'>Uji 100 paket</h3><p class='muted' style='font-size:.85rem'>Seperti rencana uji di lapangan: penerima diam, pengirim di titik ini mengirim 100 paket, lalu hasilnya dicatat.</p>";
+    // uji hanya bisa saat pengirim dan penerima benar-benar berjalan, sama seperti paket di Serial Monitor
+    h+=ready?"<button class='btn accent' type='button' id='t100'>Kirim 100 paket di titik ini</button>":"<p class='muted' style='font-size:.85rem'><b>Jalankan pengirim dan penerima dulu</b> (tombol di atas) untuk mulai uji.</p>";
     if(S.tests.length)h+="<div class='tw'><table class='t sm'><tr><th>Jarak</th><th>Lingkungan</th><th>SF</th><th>Sampai</th><th>RSSI</th><th>SNR</th></tr>"+S.tests.map(function(t){return "<tr><td>"+fmtD(t.d)+"</td><td>"+ENVN[t.env]+"</td><td>SF"+t.sf+"</td><td><b class='"+(t.got>=90?"y":t.got<50?"n":"")+"'>"+t.got+"</b>/100</td><td>"+(t.rssi===null?"–":num(t.rssi,0))+"</td><td>"+(t.snr===null?"–":num(t.snr,1))+"</td></tr>";}).join("")+"</table></div>"+
       "<p class='muted' style='margin-top:6px;font-size:.8rem'>RSSI (dBm): seperti bar sinyal di HP. SNR (dB): seberapa jernih sinyal dibanding bising, bisa negatif karena LoRa tetap terbaca di bawah bising. Paket hilang = 100 dikurangi yang sampai.</p>";
     h+="<p class='muted' style='margin-top:10px;font-size:.82rem'>Model estimasi: 14 dBm, antena 2 dBi, rugi kabel 1 dB per sisi, 915 MHz. Kondisi nyata bisa berbeda sekitar ±50%.</p>";
@@ -863,16 +844,16 @@ var CALLS={
       ["s-br","ana","Pin ANA","Tempat antena kawat 81,9 mm disolder.","ant","#e07a1f"]],
  esp:[["s-tl","espCan","ESP32-WROOM-32","Otak papan: menjalankan program dan memberi perintah ke modul LoRa.","chip","#2f72d0"],
       ["s-tr","pin3v3","3V3 dan VIN","3V3 untuk modul LoRa. VIN membawa sekitar 5 V, jangan ke modul.","bolt","#d6372b"],
-      ["s-ml","btn","Tombol EN dan BOOT","EN memulai ulang papan. BOOT kadang perlu ditahan saat mengunggah.","btn","#8a56d6"],
-      ["s-bl","usb","Port micro-USB","Memberi daya dan mengunggah program dari laptop.","usb","#1f9d8f"],
-      ["s-br","led","LED biru (D2)","Di simulasi ini berkedip setiap pesan dikirim.","led","#2f72d0"]],
+      ["s-ml","btn","Tombol EN dan BOOT","EN memulai ulang papan. BOOT kadang perlu ditahan saat upload.","btn","#8a56d6"],
+      ["s-bl","usb","Port micro-USB","Memberi daya dan upload program dari laptop.","usb","#1f9d8f"],
+      ["s-br","led","LED biru (D2)","Di simulasi ini berkedip setiap paket dikirim.","led","#2f72d0"]],
  rangkai:[["s-tl","espRight","Pin ESP32","D18, D19, D23, D5, D2, dan 3V3 ada di sisi ini.","pins","#2f72d0"],
       ["s-tr","hdrA","Baris pin ANA","3.3V, GND, dan DIO0 ada di baris ini.","pins","#e07a1f"],
       ["s-br","hdrB","Baris pin SPI","SCK, MISO, MOSI, NSS, dan RESET. Klik pin, lalu klik pin tujuan di ESP32.","pins","#2fa35a"]],
  program:[["s-tl","spi","Jalur SPI","SCK, MISO, dan MOSI membawa perintah dan data.","spi","#8a56d6",function(){return spiOn;}],
       ["s-tr","antMid","Antena kawat","Sinyal LoRa dipancarkan dari sini.","ant","#e07a1f",function(){return S.antenna;}],
-      ["s-bl","usb","Port micro-USB","Kabel dari laptop dicolok di sini: memberi daya dan mengunggah program.","usb","#1f9d8f"],
-      ["s-br","led","LED biru (D2)","Berkedip setiap pengirim memancarkan pesan.","led","#2f72d0"]]
+      ["s-bl","usb","Port micro-USB","Kabel dari laptop dicolok di sini: memberi daya dan upload program.","usb","#1f9d8f"],
+      ["s-br","led","LED biru (D2)","Berkedip setiap pengirim memancarkan paket.","led","#2f72d0"]]
 };
 var callEls=[], NS="http://www.w3.org/2000/svg";
 function renderCallouts(){
@@ -904,11 +885,6 @@ function drawLeaders(){
   });
 }
 
-/* tema: otomatis, terang, gelap (disimpan di browser bila bisa) */
-var THEMES=["auto","light","dark"], THEME_LABEL={auto:"Otomatis",light:"Terang",dark:"Gelap"}, theme="auto";
-try{theme=localStorage.getItem("tema")||"auto";}catch(e){}
-function applyTheme(){if(theme==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;$("themeBtn").textContent="Tema: "+THEME_LABEL[theme];if(bench)themeBench();}
-$("themeBtn").addEventListener("click",function(){theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStorage.setItem("tema",theme);}catch(e){}applyTheme();});
 
 function applyScene(){
   var id=curLesson(), onField=id==="jarak";
@@ -923,7 +899,7 @@ function applyScene(){
 function refresh(){drawWires();renderLessons();renderContent();renderDock();renderCallouts();if(field.visible)layoutField();}
 window.addEventListener("hashchange",function(){S.sel=null;$("tip").style.display="none";applyScene();refresh();});
 
-function start(){window.__ok=true; applyTheme(); init3D(); applyScene(); refresh();}
+function start(){window.__ok=true; init3D(); applyScene(); refresh();}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(start);else start();
 })();
 </script>

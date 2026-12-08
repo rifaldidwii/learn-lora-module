@@ -1,6 +1,6 @@
-# Belajar LoRa 3D: RFM95 + ESP32
+# Modul Komunikasi LoRa: Setup & Pengujian Jarak
 
-Simulasi 3D di browser, pelengkap presentasi "Modul Komunikasi LoRa (RFM95/SX1278): Setup & Pengujian Jarak". Lima pelajaran: kenalan dengan RFM95, kenalan dengan ESP32, rangkai kabel (manual atau otomatis langkah demi langkah), unggah program, serta uji jarak dan SF (termasuk uji 100 pesan).
+Simulasi 3D di browser, pelengkap presentasi "Modul Komunikasi LoRa (RFM95/SX1278): Setup & Pengujian Jarak". Lima step: kenalan dengan RFM95, kenalan dengan ESP32, rangkai kabel (manual atau otomatis bagian demi bagian), unggah program, serta uji jarak dan SF (termasuk uji 100 pesan).
 
 Coba langsung: https://rifaldidwii.github.io/learn-lora-module/
 

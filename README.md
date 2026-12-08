@@ -2,6 +2,8 @@
 
 Simulasi 3D di browser, pelengkap presentasi "Modul Komunikasi LoRa (RFM95/SX1278): Setup & Pengujian Jarak". Lima pelajaran: kenalan dengan RFM95, kenalan dengan ESP32, rangkai kabel (manual atau otomatis langkah demi langkah), unggah program, serta uji jarak dan SF (termasuk uji 100 pesan).
 
+Coba langsung: https://rifaldidwii.github.io/learn-lora-module/
+
 ## Menjalankan
 Butuh koneksi internet untuk memuat three.js (jsDelivr) dan font (Google Fonts). Jalankan server lokal sederhana di folder ini:
 

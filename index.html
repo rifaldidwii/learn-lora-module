@@ -347,11 +347,13 @@ function init3D(){
   scene.add(sun);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change",themeBench);
   buildBench(); buildField();
-  resize(); window.addEventListener("resize",resize);
+  resize(); window.addEventListener("resize",resize); watchDpr();
   bindControls();
   requestAnimationFrame(loop);
 }
-function resize(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+// resolusi kanvas mengikuti zoom browser dan skala layar saat ini (kalau hanya diatur sekali, papan 3D jadi buram setelah zoom atau pindah monitor)
+function watchDpr(){matchMedia("(resolution: "+window.devicePixelRatio+"dppx)").addEventListener("change",function(){resize();watchDpr();},{once:true});}
+function resize(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.setSize(w,h,false);camera.aspect=w/h;
   // pusatkan papan di area kosong antara header, kolom kanan, dan daftar pelajaran
   if(window.innerWidth>980){var r=$("callouts").getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;camera.setViewOffset(w,h,w/2-cx,h/2-cy,w,h);}else camera.clearViewOffset();
   camera.updateProjectionMatrix();}
@@ -660,6 +662,10 @@ function upload(k,viaEN){
   else S.init[k]=false;
   refresh();
 }
+// penanda di Serial Monitor penerima saat pengaturan uji jarak diubah, agar pesan lama tidak dikira pesan baru
+function settingsMarker(){clearTimeout(settingsMarker.t);settingsMarker.t=setTimeout(function(){
+  var t="--- diubah: "+fmtD(distKm())+", "+ENVN[S.env]+", SF"+S.tx.sf+" ---";
+  if(S.run.rx&&t!==settingsMarker.last){settingsMarker.last=t;log("rx",t,"dim");}},400);}
 function stopRun(k){if(S.run[k]){S.run[k]=false;log(k,"--- daya dimatikan ---","dim");}refresh();}
 function tick(){
   ["tx","rx"].forEach(function(k){if(S.run[k]&&S.init[k]===false&&!S.damaged)log(k,".");});
@@ -801,9 +807,9 @@ function bindContent(){
   q("[data-go]").forEach(function(b){b.addEventListener("click",function(){go(b.dataset.go);});});
   q("[data-tab]").forEach(function(b){b.addEventListener("click",function(){S.compTab=b.dataset.tab;renderContent();});});
   q("[data-code]").forEach(function(b){b.addEventListener("click",function(){S.codeSide=b.dataset.code;renderContent();});});
-  q("[data-sf]").forEach(function(b){b.addEventListener("click",function(){S.tx.sf=S.rx.sf=Number(b.dataset.sf);S.visited.jarakMoved=true;refresh();});});
-  q("[data-km]").forEach(function(b){b.addEventListener("click",function(){S.distV=kmToV(Number(b.dataset.km));S.visited.jarakMoved=true;layoutField();refresh();});});
-  q("[data-env]").forEach(function(b){b.addEventListener("click",function(){S.env=b.dataset.env;S.visited.jarakMoved=true;refresh();});});
+  q("[data-sf]").forEach(function(b){b.addEventListener("click",function(){S.tx.sf=S.rx.sf=Number(b.dataset.sf);S.visited.jarakMoved=true;settingsMarker();refresh();});});
+  q("[data-km]").forEach(function(b){b.addEventListener("click",function(){S.distV=kmToV(Number(b.dataset.km));S.visited.jarakMoved=true;layoutField();settingsMarker();refresh();});});
+  q("[data-env]").forEach(function(b){b.addEventListener("click",function(){S.env=b.dataset.env;S.visited.jarakMoved=true;settingsMarker();refresh();});});
   var on=function(id,fn,ev){var e=$(id);if(e)e.addEventListener(ev||"click",fn);};
   on("antChk",function(e){S.antenna=e.target.checked;S.lastStep=null;refresh();},"change");
   on("autoW",function(){wireAll();S.lastStep=null;refresh();});
@@ -814,7 +820,7 @@ function bindContent(){
   on("stTx",function(){stopRun("tx");}); on("stRx",function(){stopRun("rx");});
   on("enTx",function(){if(S.run.tx){S.enHint=false;upload("tx",true);}else{S.enHint=true;renderContent();}});
   on("t100",function(){test100();S.visited.jarakMoved=true;refresh();});
-  on("dist",function(e){S.distV=Number(e.target.value);S.visited.jarakMoved=true;layoutField();var lab=e.target.previousElementSibling;lab.textContent="Jarak: "+fmtD(distKm());clearTimeout(on.t);on.t=setTimeout(refresh,250);},"input");
+  on("dist",function(e){S.distV=Number(e.target.value);S.visited.jarakMoved=true;layoutField();var lab=e.target.previousElementSibling;lab.textContent="Jarak: "+fmtD(distKm());clearTimeout(on.t);on.t=setTimeout(refresh,250);settingsMarker();},"input");
   on("quickRun",function(){
     if(!circuitReady()){wireAll();S.damaged=false;}
     upload("tx");upload("rx");});
